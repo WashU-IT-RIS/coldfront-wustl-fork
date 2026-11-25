@@ -4,7 +4,7 @@ from django.core.management.base import BaseCommand
 
 class Command(BaseCommand):
     def handle(self, *args, **options):
-        print("Adding Qumulo Allocation Attribute Types")
+        print("Create or Update Qumulo Allocation Attribute Types")
         AllocationAttributeType.objects.update_or_create(
             name="storage_name",
             defaults={
