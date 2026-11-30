@@ -110,6 +110,7 @@ ap.add_argument(
 )
 args = ap.parse_args()
 msg = EmailMessage()
+# TODO: Make the recipient configurable via environment variable or argument
 msg['To'] = os.environ.get('REPORT_RECIPIENT', 'bmulligan@wustl.edu')
 msg['From'] = 'ris-svc-builder@wustl.edu'
 if args.service != 'All':
