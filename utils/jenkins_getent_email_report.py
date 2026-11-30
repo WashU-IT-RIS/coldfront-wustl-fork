@@ -120,14 +120,17 @@ args = ap.parse_args()
 msg = EmailMessage()
 # TODO: Make the recipient configurable via environment variable or argument
 msg["To"] = os.environ.get("REPORT_RECIPIENT", "bmulligan@wustl.edu")
-msg["From"] = "ris-svc-builder@wustl.edu"
-print(f"Generating report for service: {args.service}")
-if args.service != "All":
-    msg["Subject"] = f"RIS User Email Address Report for {args.service}"
-    report_filename = generate_file_name(args.service)
-    report_data = generate_report(service_group_map[args.service], args.debug)
+msg["From"] = "ris-svc-builder@wustl.edu"\
+    
+service = (args.service or "All").capitalize()
+print(f"Generating report for service: {service}")
+
+if service != "All":
+    msg["Subject"] = f"RIS User Email Address Report for {service}"
+    report_filename = generate_file_name(service)
+    report_data = generate_report(service_group_map[service], args.debug)
     msg.set_content(
-        generate_message_content(f"the {args.service} service", [report_filename])
+        generate_message_content(f"the {service} service", [report_filename])
     )
     msg.add_attachment(
         report_data, maintype="text", subtype="plain", filename=report_filename
