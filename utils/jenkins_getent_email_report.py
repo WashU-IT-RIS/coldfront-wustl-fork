@@ -76,6 +76,7 @@ def generate_report(group, debug=False):
                 or attribute_values.get("userPrincipalName", None)
                 or ""
             )
+            print(f"Processing uid: {uid}, email: {email_address}")
             if len(email_address) == 0:
                 no_email.add(uid)
                 continue
