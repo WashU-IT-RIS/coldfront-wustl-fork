@@ -114,6 +114,7 @@ msg = EmailMessage()
 # TODO: Make the recipient configurable via environment variable or argument
 msg["To"] = os.environ.get("REPORT_RECIPIENT", "bmulligan@wustl.edu")
 msg["From"] = "ris-svc-builder@wustl.edu"
+print(f"Generating report for service: {args.service}")
 if args.service != "All":
     msg["Subject"] = f"RIS User Email Address Report for {args.service}"
     report_filename = generate_file_name(args.service)
