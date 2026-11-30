@@ -150,6 +150,11 @@ else:
             filename=filename
         )
 
-with smtplib.SMTP('smtp.ris.wustl.edu') as smtp:
-    smtp.send_message(msg)
+try:
+    with smtplib.SMTP(os.environ.get('SMTP_SERVER', 'smtp.ris.wustl.edu')) as smtp:
+        smtp.send_message(msg)
+except smtplib.SMTPException as e:
+    print(f"Failed to send email: {e}")
+    sys.exit(1)
+
 sys.exit(0)
