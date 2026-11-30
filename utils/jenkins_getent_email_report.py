@@ -57,7 +57,7 @@ def generate_report(group, debug=False):
     report = ''
     no_email = set()
     cau = ColdfrontAdUtils()
-    report += "E-mail Addresses\n"
+    report += "Email Addresses\n"
     completed_proc = subprocess.run(
         ['/usr/bin/getent', 'group', group],
         capture_output=True
@@ -76,7 +76,7 @@ def generate_report(group, debug=False):
             report += f'{e_mail_address}\n'
     report += (
         "####################################\n"
-        "# UserIDs Without Email Addresses #\n"
+        "# WashU Keys Without Email Addresses #\n"
         "####################################\n"
     )
     for uid in sorted(no_email):
@@ -113,7 +113,7 @@ msg = EmailMessage()
 msg['To'] = os.environ.get('REPORT_RECIPIENT', 'bmulligan@wustl.edu')
 msg['From'] = 'ris-svc-builder@wustl.edu'
 if args.service != 'All':
-    msg['Subject'] = f'RIS User E-Mail Address Report for {args.service}'
+    msg['Subject'] = f'RIS User Email Address Report for {args.service}'
     report_filename = generate_file_name(args.service)
     report_data = generate_report(service_group_map[args.service], args.debug)
     msg.set_content(
@@ -129,7 +129,7 @@ if args.service != 'All':
         filename=report_filename
     )
 else:
-    msg['Subject'] = f'RIS User E-Mail Address Report for All Services'
+    msg['Subject'] = f'RIS User Email Address Report for All Services'
     reports_dict = {}
     for service_name, group_name in service_group_map.items():
         if service_name == 'All':
