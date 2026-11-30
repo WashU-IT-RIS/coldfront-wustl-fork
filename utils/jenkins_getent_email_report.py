@@ -73,7 +73,6 @@ def generate_report(group, debug=False):
             attribute_values = uid_resp.get("attributes", {})
             if debug:
                 print(f"DEBUG Retrieved attributes for uid {uid}: {attribute_values}")
-                print(f"Processing uid: {uid}, mail: {attribute_values.get('mail', None)}, userPrincipalName: {attribute_values.get('userPrincipalName', '')}")
 
             email_address = (
                 attribute_values.get("mail", None)
@@ -83,6 +82,7 @@ def generate_report(group, debug=False):
             if len(email_address) == 0:
                 if debug:
                     print(f"DEBUG No email address found for uid {uid}.")
+
                 no_email.add(uid)
                 continue
             report += f"{email_address}\n"
@@ -114,7 +114,7 @@ ap.add_argument(
     dest="service",
     required=False,
     type=str,
-    default="All"
+    default="All",
 )
 args = ap.parse_args()
 msg = EmailMessage()
