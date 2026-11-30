@@ -30,7 +30,7 @@ class ActiveDirectoryAPI:
         self,
         wustlkey: str,
         attributes: Optional[list[str]] = None,
-        faculty_group_dn: Optional[str] = None,
+        memberof_dn: Optional[str] = None,
     ):
         if not wustlkey:
             raise ValueError(("wustlkey must be defined"))
@@ -40,13 +40,13 @@ class ActiveDirectoryAPI:
         if attributes is None:
             attributes = ["sAMAccountName", "mail", "givenName", "sn"]
 
-        memberof_clause = f"(memberOf={faculty_group_dn})" if faculty_group_dn else ""
+        memberof_clause = f"(memberOf={memberof_dn})" if memberof_dn else ""
 
-        self.conn.search(
-            search_base,
-            f"(&(objectClass=person)(sAMAccountName={wustlkey}){memberof_clause})",
-            attributes=attributes,
+        search_filter = (
+            f"(&(objectClass=person)(sAMAccountName={wustlkey}){memberof_clause})"
         )
+
+        self.conn.search(search_base, search_filter, attributes=attributes)
 
         if not self.conn.response:
             raise ValueError("Invalid wustlkey")
@@ -184,13 +184,25 @@ class ActiveDirectoryAPI:
             "CN=Faculty,OU=WU,OU=IdM Groups,DC=accounts,DC=ad,DC=wustl,DC=edu"
         )
         try:
-            user = self.get_user(wustlkey, faculty_group_dn=faculty_group_dn)
+            user = self.get_user(wustlkey, memberof_dn=faculty_group_dn)
             return bool(user)
         except ValueError:
             print(
                 f"User with wustlkey {wustlkey} is not a faculty member or does not exist."
             )
             return False
+
+    def get_user_include_user_principal_name(self, wustlkey: str):
+        return self.get_user(
+            wustlkey=wustlkey,
+            attributes=[
+                "sAMAccountName",
+                "mail",
+                "givenName",
+                "sn",
+                "userPrincipalName",
+            ],
+        )
 
     @staticmethod
     def generate_group_dn(group_name: str) -> str:
