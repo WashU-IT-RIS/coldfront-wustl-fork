@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 
-import ldap3
 import os
 import smtplib
 import subprocess
@@ -8,13 +7,10 @@ import sys
 
 from argparse import ArgumentParser
 from email.message import EmailMessage
-from email.mime.base import MIMEBase
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
 from datetime import date
 from utils.coldfront_ad_utils import ColdfrontAdUtils
 
-# Generate a list of e-mail addresses by reading  output from the
+# Generate a list of email addresses by reading output from the
 # "getent group <group name>" command from standard input.  Example "getent"
 # output is shown here for the "compute-ris" group (getent group compute-ris):
 #
@@ -29,18 +25,18 @@ def generate_message_content(service: str, filenames: list):
 Hello-
 
 You are receiving this message because you or someone on your behalf requested
-an e-mail address report for users of {} provided by RIS.
+an email address report for users of {} provided by RIS.
 Please see the attached {} for the requested {}:
 
 \t{}
 
 Please note that not all user IDs configured to use the service may be
-associated with valid e-mail addresses.  The user IDs without e-mail addresses
+associated with valid email addresses. The user IDs without email addresses
 have been appended to the end of the report.
 
 Thank you,
 
-RIS Application Engieering
+RIS Application Engineering
         """.format(
             service,
             'files' if len(filenames) > 1 else 'file',
@@ -80,7 +76,7 @@ def generate_report(group, debug=False):
             report += f'{e_mail_address}\n'
     report += (
         "####################################\n"
-        "# UserIDs Without E-mail Addresses #\n"
+        "# UserIDs Without Email Addresses #\n"
         "####################################\n"
     )
     for uid in sorted(no_email):
@@ -107,7 +103,7 @@ ap.add_argument(
 ap.add_argument(
     '-s',
     '--service',
-    choices=list(service_group_map.keys()).append(None),
+    choices=list(service_group_map.keys()) + [None],
     dest='service',
     required=False,
     type=str,
@@ -116,7 +112,7 @@ args = ap.parse_args()
 msg = EmailMessage()
 msg['To'] = os.environ.get('REPORT_RECIPIENT', 'bmulligan@wustl.edu')
 msg['From'] = 'ris-svc-builder@wustl.edu'
-if not all_services_arg(args.service):
+if args.service != 'All':
     msg['Subject'] = f'RIS User E-Mail Address Report for {args.service}'
     report_filename = generate_file_name(args.service)
     report_data = generate_report(service_group_map[args.service], args.debug)
