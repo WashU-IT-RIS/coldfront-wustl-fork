@@ -108,6 +108,7 @@ ap.add_argument(
     dest="service",
     required=False,
     type=str,
+    default=None
 )
 args = ap.parse_args()
 msg = EmailMessage()
