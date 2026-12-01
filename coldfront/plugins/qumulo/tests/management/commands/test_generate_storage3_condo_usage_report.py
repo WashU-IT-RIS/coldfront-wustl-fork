@@ -85,6 +85,7 @@ class GenerateStorage3CondoUsageReportTests(TestCase):
     def _setup_report(self, mock_report_cls, mock_ad, usages=None, allocations=None):
         report = mock_report_cls.return_value
         report.generate_report_for_project.return_value = "REPORT"
+        report.generate_html_report_for_project.return_value = "<table>HTML</table>"
         report.get_usages_for_project.return_value = (
             usages if usages is not None else [_usage("100.0")]
         )
@@ -112,6 +113,9 @@ class GenerateStorage3CondoUsageReportTests(TestCase):
         self.assertIn("REPORT", args[1])
         self.assertEqual(args[2], "noreply@example.edu")
         self.assertEqual(args[3], ["alice@example.edu", "bob@example.edu"])
+        html_message = mock_send_mail.call_args.kwargs["html_message"]
+        self.assertIn("<p>Here is the Storage 3 usage report", html_message)
+        self.assertIn("<table>HTML</table>", html_message)
 
     def test_no_billing_contacts_sends_nothing(
         self, mock_report_cls, mock_ad, mock_send_mail

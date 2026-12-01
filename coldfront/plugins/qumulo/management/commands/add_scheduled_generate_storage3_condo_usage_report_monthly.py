@@ -3,6 +3,7 @@ from coldfront.plugins.qumulo.utils.active_directory_api import ActiveDirectoryA
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.core.mail import send_mail
+from django.utils.html import escape
 from django_q.tasks import schedule
 from django_q.models import Schedule
 from datetime import datetime, timezone
@@ -109,7 +110,12 @@ def generate_storage3_condo_usage_report(
     print(usage_report)
 
     subject = f"Storage3 Monthly Usage Report with consumptions on {usage_date} for {project}"
-    message = f"Here is the Storage 3 usage report with consumptions on {usage_date} for {project}:\n\n{usage_report}"
+    intro = f"Here is the Storage 3 usage report with consumptions on {usage_date} for {project}:"
+    message = f"{intro}\n\n{usage_report}"
+    html_message = (
+        f"<p>{escape(intro)}</p>"
+        f"{report_generator.generate_html_report_for_project(project)}"
+    )
 
     allocations = report_generator.get_allocations_by_project(project)
     recipient_list = get_billing_contact_emails(allocations)
@@ -143,6 +149,7 @@ def generate_storage3_condo_usage_report(
         settings.DEFAULT_FROM_EMAIL,
         recipient_list,
         fail_silently=False,
+        html_message=html_message,
     )
     print(f"Storage3 Monthly Usage Report for {project} with consumptions on {usage_date} has been sent via email to {', '.join(recipient_list)}.")
 

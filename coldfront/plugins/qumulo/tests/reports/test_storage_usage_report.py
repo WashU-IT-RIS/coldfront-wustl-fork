@@ -324,6 +324,62 @@ class StorageUsageReportFactoryTests(TestCase):
         self.assertIn("Usage (TB)", report)
         self.assertNotIn("Usage (KB)", report)
 
+    def test_format_usage_report_html_empty(self):
+        self.assertEqual(
+            self.report._format_usage_report_html([]),
+            "<p>No usage data available.</p>",
+        )
+
+    def test_format_usage_report_html(self):
+        usages = [
+            {"filesystem_path": "/fs1<&>", "usage_kb": str(5 * 1024**2)},
+            {"filesystem_path": "/fs2", "usage_kb": NO_USAGE_DATA},
+        ]
+        html = self.report._format_usage_report_html(
+            self.report._convert_usage_units(usages)
+        )
+        headers = re.findall(r"<th [^>]*>(.*?)</th>", html)
+        self.assertEqual(headers, ["Filesystem Path", "Usage (GB)", "Usage (TB)"])
+        cells = re.findall(r"<td [^>]*>(.*?)</td>", html)
+        self.assertEqual(
+            cells,
+            ["/fs1&lt;&amp;&gt;", "5.00", "0.00", "/fs2", NO_USAGE_DATA, NO_USAGE_DATA],
+        )
+        # Text column left-aligned, numeric columns right-aligned
+        aligns = re.findall(r"<td[^>]*text-align:(\w+)", html)
+        self.assertEqual(aligns[:3], ["left", "right", "right"])
+
+    def test_generate_html_report_for_project(self):
+        allocation = AllocationFactory()
+        self._add_usage(allocation, "/fs1")
+
+        html = self.report.generate_html_report_for_project(allocation.project.title)
+        self.assertEqual(html.count("<table"), 2)
+        self.assertIn("Total condo quota", html)
+        self.assertIn("Used", html)
+        self.assertIn("<td", html)
+        self.assertIn("/fs1", html)
+        self.assertIn("Usage (TB)", html)
+
+    def test_format_project_summary_html(self):
+        html = self.report._format_project_summary_html(
+            {
+                "total_quota_tb": 100.0,
+                "allocated_tb": 27.0,
+                "unallocated_tb": 73.0,
+                "used_tb": 18.9,
+            }
+        )
+        labels = re.findall(r"<th [^>]*>(.*?)</th>", html)
+        values = re.findall(r"<td [^>]*>(.*?)</td>", html)
+        self.assertEqual(
+            labels, ["Total condo quota", "Allocated to PIs", "Unallocated", "Used"]
+        )
+        self.assertEqual(
+            values,
+            ["100 TB", "27 TB (27.000%)", "73 TB", "18.900 TB (70.000% of allocated)"],
+        )
+
     def test_get_project_summary(self):
         allocation = AllocationFactory()
         # storage_quota is in TB; usage value is in bytes
