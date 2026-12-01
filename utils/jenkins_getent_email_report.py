@@ -65,11 +65,14 @@ def generate_report(group, debug=False):
     for line in lines:
         uids = list(sorted(set(line.split(":")[-1].split(","))))
         for uid in uids:
-            if not uid:
+            try:
+                uid_resp = utils.get_user_include_user_principal_name(uid)
+            except ValueError:
                 if debug:
-                    print(f"DEBUG Skipping bad uid: {uid}.")
+                    print(f"DEBUG Invalid WashU key {uid}.")
+                no_email.add(uid)
                 continue
-            uid_resp = utils.get_user_include_user_principal_name(uid)
+
             attribute_values = uid_resp.get("attributes", {})
             if debug:
                 print(f"DEBUG Retrieved attributes for uid {uid}: {attribute_values}")
@@ -81,7 +84,7 @@ def generate_report(group, debug=False):
             )
             if len(email_address) == 0:
                 if debug:
-                    print(f"DEBUG No email address found for uid {uid}.")
+                    print(f"DEBUG No email address found for WashU key {uid}.")
 
                 no_email.add(uid)
                 continue
