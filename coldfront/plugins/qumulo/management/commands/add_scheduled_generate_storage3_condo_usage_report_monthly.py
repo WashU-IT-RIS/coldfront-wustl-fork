@@ -109,12 +109,18 @@ def generate_storage3_condo_usage_report(
     usage_report = report_generator.generate_report_for_project(project)
     print(usage_report)
 
-    subject = f"Storage3 Monthly Usage Report with consumptions on {usage_date} for {project}"
-    intro = f"Here is the Storage 3 usage report with consumptions on {usage_date} for {project}:"
-    message = f"{intro}\n\n{usage_report}"
+    subject = f"Storage3 Monthly Usage Report on {usage_date} for {project}"
+    greeting = f"Hello,\n\nYou are receiving this message because you are listed as a contact for and allocation in {project}."
+    intro = f"Here is the Storage 3 usage report on {usage_date} for {project}:"
+    conclusion = "If you have questions about your account, please reply to this email or create a RIS Service Desk ticket at: https://servicedesk.ris.wustl.edu"
+    sign_off = "Thank you,\nThe RIS Support Team"
+    message = f"{intro}\n\n{usage_report}\n\n{conclusion}\n\n{sign_off}"
     html_message = (
+        f"<p>{escape(greeting)}</p>"
         f"<p>{escape(intro)}</p>"
         f"{report_generator.generate_html_report_for_project(project)}"
+        f"<p>{escape(conclusion)}</p>"
+        f"<p>{escape(sign_off)}</p>"
     )
 
     allocations = report_generator.get_allocations_by_project(project)
