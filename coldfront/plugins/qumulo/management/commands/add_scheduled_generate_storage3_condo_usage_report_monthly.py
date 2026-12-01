@@ -114,7 +114,7 @@ def generate_storage3_condo_usage_report(
     intro = f"Here is the Storage 3 usage report on {usage_date} for {project}:"
     conclusion = "If you have questions about your account, please reply to this email or create a RIS Service Desk ticket at: https://servicedesk.ris.wustl.edu"
     sign_off = "Thank you,\nThe RIS Support Team"
-    message = f"{intro}\n\n{usage_report}\n\n{conclusion}\n\n{sign_off}"
+    message = f"{greeting}\n\n{intro}\n\n{usage_report}\n\n{conclusion}\n\n{sign_off}"
     html_message = (
         f"<p>{escape(greeting)}</p>"
         f"<p>{escape(intro)}</p>"
