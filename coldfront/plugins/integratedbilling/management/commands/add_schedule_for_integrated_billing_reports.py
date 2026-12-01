@@ -17,6 +17,7 @@ def _next_2nd_day_of_month_at_3_00_am() -> str:
         next_run = next_run.shift(months=1)
     return next_run.format(arrow.FORMAT_RFC3339)
 
+_30_MINUTES_IN_SECONDS = 1800
 
 class Command(BaseCommand):
 
