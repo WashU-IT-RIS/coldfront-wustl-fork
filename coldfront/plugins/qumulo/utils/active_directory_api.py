@@ -6,6 +6,7 @@ from ldap3.extend.microsoft.addMembersToGroups import (
 )
 
 import os
+import re
 from dotenv import load_dotenv
 
 load_dotenv(override=True)
@@ -193,15 +194,24 @@ class ActiveDirectoryAPI:
             return False
 
     def get_user_include_user_principal_name(self, wustlkey: str):
+        if not wustlkey and not re.fullmatch(r"[A-Za-z0-9._-]+", wustlkey):
+            raise ValueError(
+                "wustlkey must be provided and must contain only letters, digits, '.', '-', or '_'"
+            )
+
+        member_of_current_dn = "CN=Current,OU=WU,DC=accounts,DC=ad,DC=wustl,DC=edu"
+        attributes_includes_user_principal_name = [
+            "sAMAccountName",
+            "mail",
+            "givenName",
+            "sn",
+            "userPrincipalName",
+        ]
+
         return self.get_user(
             wustlkey=wustlkey,
-            attributes=[
-                "sAMAccountName",
-                "mail",
-                "givenName",
-                "sn",
-                "userPrincipalName",
-            ],
+            memberof_dn=member_of_current_dn,
+            attributes=attributes_includes_user_principal_name,
         )
 
     @staticmethod
