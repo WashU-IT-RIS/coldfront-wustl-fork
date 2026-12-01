@@ -111,7 +111,7 @@ def generate_storage3_condo_usage_report(
 
     subject = f"Storage3 Monthly Usage Report on {usage_date} for {project}"
     salutation = "Hello,"
-    greeting = f"You are receiving this message because you are listed as a contact for an allocation in {project}."
+    greeting = f"You are receiving this message because you are listed as a contact for {project}."
     intro = f"Here is the Storage 3 usage report on {usage_date} for {project}:"
     conclusion = "If you have questions about your account, please reply to this email or create a RIS Service Desk ticket at: https://servicedesk.ris.wustl.edu"
     closing = "Thank you,"
