@@ -287,5 +287,12 @@ class TestActiveDirectoryAPI(TestCase):
             }
         ]
 
-        result = self.ad_api.get_user_include_user_principal_name(wustlkey)
+        result = self.ad_api.get_user_with_email(wustlkey)
         self.assertEqual(result["attributes"], {attr: "value" for attr in expected_attributes})
+
+        search_base = self.mock_connection.search.call_args.args[0]
+        search_filter = self.mock_connection.search.call_args.args[1]
+        self.assertEqual(
+            search_base, "OU=Current,OU=People,DC=accounts,DC=ad,DC=wustl,DC=edu"
+        )
+        self.assertNotIn("memberOf", search_filter)

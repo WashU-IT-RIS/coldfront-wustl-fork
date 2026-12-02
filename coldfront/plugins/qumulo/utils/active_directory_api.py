@@ -30,13 +30,15 @@ class ActiveDirectoryAPI:
     def get_user(
         self,
         wustlkey: str,
+        search_base: Optional[str] = None,
         attributes: Optional[list[str]] = None,
         memberof_dn: Optional[str] = None,
     ):
         if not wustlkey:
             raise ValueError(("wustlkey must be defined"))
 
-        search_base = "dc=accounts,dc=ad,dc=wustl,dc=edu"
+        if search_base is None:
+            search_base = "dc=accounts,dc=ad,dc=wustl,dc=edu"
 
         if attributes is None:
             attributes = ["sAMAccountName", "mail", "givenName", "sn"]
@@ -195,25 +197,25 @@ class ActiveDirectoryAPI:
             )
             return False
 
-    def get_user_include_user_principal_name(self, wustlkey: str):
-        if not wustlkey and not re.fullmatch(r"[A-Za-z0-9._-]+", wustlkey):
+    def get_user_with_email(self, wustlkey: str):
+        if not wustlkey or not re.fullmatch(r"[A-Za-z0-9._-]+", wustlkey):
             raise ValueError(
                 "wustlkey must be provided and must contain only letters, digits, '.', '-', or '_'"
             )
 
-        member_of_current_dn = "OU=Current,OU=People,DC=accounts,DC=ad,DC=wustl,DC=edu"
-        attributes_includes_user_principal_name = [
+        # TODO Consider making the search base configurable via environment variable 
+        # or add it to the get_user as a default. 
+        current_people_ou = "OU=Current,OU=People,DC=accounts,DC=ad,DC=wustl,DC=edu"
+        attributes_for_emails = [
             "sAMAccountName",
             "mail",
-            "givenName",
-            "sn",
             "userPrincipalName",
         ]
 
         return self.get_user(
             wustlkey=wustlkey,
-            memberof_dn=member_of_current_dn,
-            attributes=attributes_includes_user_principal_name,
+            search_base=current_people_ou,
+            attributes=attributes_for_emails,
         )
 
     @staticmethod
