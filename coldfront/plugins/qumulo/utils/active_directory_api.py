@@ -49,6 +49,8 @@ class ActiveDirectoryAPI:
 
         self.conn.search(search_base, search_filter, attributes=attributes)
 
+        print(self.conn.response[0] if self.conn.response else None)
+
         if not self.conn.response:
             raise ValueError("Invalid wustlkey")
 
