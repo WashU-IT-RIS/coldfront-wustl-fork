@@ -66,7 +66,7 @@ def generate_report(group, debug=False):
         uids = list(sorted(set(line.split(":")[-1].split(","))))
         for uid in uids:
             try:
-                uid_resp = utils.get_user_include_user_principal_name(uid)
+                uid_resp = utils.get_user(uid)
             except ValueError:
                 if debug:
                     print(f"DEBUG Invalid WashU key {uid}.")
