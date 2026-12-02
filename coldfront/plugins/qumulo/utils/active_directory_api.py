@@ -201,7 +201,7 @@ class ActiveDirectoryAPI:
                 "wustlkey must be provided and must contain only letters, digits, '.', '-', or '_'"
             )
 
-        member_of_current_dn = "CN=Current,OU=WU,DC=accounts,DC=ad,DC=wustl,DC=edu"
+        member_of_current_dn = "OU=Current,OU=People,DC=accounts,DC=ad,DC=wustl,DC=edu"
         attributes_includes_user_principal_name = [
             "sAMAccountName",
             "mail",
