@@ -32,6 +32,11 @@ def ingest_quotas_with_daily_usage() -> None:
     _set_daily_quota_usages(base_allocation_quota_usages)
     _validate_results(base_allocation_quota_usages)
 
+def _is_near_limit(usage: int, limit: int) -> bool:
+    return (
+        False if limit == 0
+        else (usage / limit) >= get_storage_limit_threshold()
+    )
 
 def get_file_system_allocations_near_limit() -> list:
     connection_info = json.loads(os.environ.get("QUMULO_INFO"))
@@ -115,7 +120,3 @@ def _validate_results(quota_usages) -> bool:
         logger.warn(f"Usages ingested for today: {daily_usage_ingested}")
 
     return success
-
-
-def _is_near_limit(usage: str, limit: str) -> bool:
-    return (usage / limit) >= get_storage_limit_threshold()
