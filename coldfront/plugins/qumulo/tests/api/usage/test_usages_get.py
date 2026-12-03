@@ -611,7 +611,8 @@ class TestGetUsagesByMonth(TestCase):
             this_date = this_date + relativedelta(
                 days=5
             )  # include additinal history that we don't want returned
-            write_usage_history(storage_usage_object, this_date, usage_tib)
+            if this_date <= date.today():
+                write_usage_history(storage_usage_object, this_date, usage_tib)
 
         usages = _get_usages_by_month(storage_allocation.pk)
 
