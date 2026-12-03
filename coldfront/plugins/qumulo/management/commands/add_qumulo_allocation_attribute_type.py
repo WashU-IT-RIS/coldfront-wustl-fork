@@ -13,7 +13,7 @@ class Command(BaseCommand):
                 "is_private": False,
                 "is_unique": True,
                 "is_changeable": False,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -25,7 +25,7 @@ class Command(BaseCommand):
                 "is_private": False,
                 "is_unique": True,
                 "is_changeable": True,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -36,7 +36,7 @@ class Command(BaseCommand):
                 "is_private": False,
                 "is_changeable": True,
                 "is_unique": True,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -47,7 +47,7 @@ class Command(BaseCommand):
                 "is_private": False,
                 "is_unique": True,
                 "is_changeable": False,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -58,7 +58,7 @@ class Command(BaseCommand):
                 "is_private": False,
                 "is_unique": False,
                 "is_changeable": False,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -69,7 +69,7 @@ class Command(BaseCommand):
                 "is_private": False,
                 "is_unique": True,
                 "is_changeable": False,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -80,7 +80,7 @@ class Command(BaseCommand):
                 "is_private": True,
                 "is_unique": True,
                 "is_changeable": False,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -91,7 +91,7 @@ class Command(BaseCommand):
                 "is_private": True,
                 "is_unique": True,
                 "is_changeable": False,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -102,7 +102,7 @@ class Command(BaseCommand):
                 "is_private": False,
                 "is_unique": True,
                 "is_changeable": False,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -113,18 +113,7 @@ class Command(BaseCommand):
                 "is_private": False,
                 "is_unique": True,
                 "is_changeable": False,
-            }
-        )
-
-        AllocationAttributeType.objects.update_or_create(
-            name="department_name",
-            defaults={
-                "attribute_type": AttributeType.objects.get(name="Text"),
-                "is_required": False,
-                "is_private": False,
-                "is_unique": True,
-                "is_changeable": False,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -135,7 +124,7 @@ class Command(BaseCommand):
                 "is_private": False,
                 "is_unique": True,
                 "is_changeable": True,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -146,7 +135,7 @@ class Command(BaseCommand):
                 "is_private": False,
                 "is_unique": True,
                 "is_changeable": True,
-            }
+            },
         )
 
         AllocationAttributeType.objects.filter(name="service_rate").update(
@@ -172,7 +161,7 @@ class Command(BaseCommand):
                 "is_required": True,
                 "is_private": False,
                 "is_changeable": False,
-            }
+            },
         )
 
         # indicates whether the allocation is subject to being audited
@@ -183,7 +172,7 @@ class Command(BaseCommand):
                 "is_required": True,
                 "is_private": False,
                 "is_changeable": False,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -193,7 +182,7 @@ class Command(BaseCommand):
                 "is_required": False,
                 "is_private": False,
                 "is_changeable": True,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -248,7 +237,7 @@ class Command(BaseCommand):
                 "is_required": False,
                 "is_private": False,
                 "is_changeable": False,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -258,7 +247,7 @@ class Command(BaseCommand):
                 "is_required": True,
                 "is_private": False,
                 "is_changeable": False,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -268,7 +257,7 @@ class Command(BaseCommand):
                 "is_required": True,
                 "is_private": False,
                 "is_changeable": True,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -278,7 +267,7 @@ class Command(BaseCommand):
                 "is_required": False,
                 "is_private": False,
                 "is_changeable": True,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -289,7 +278,7 @@ class Command(BaseCommand):
                 "is_private": False,
                 "is_unique": False,
                 "is_changeable": True,
-            }
+            },
         )
 
         AllocationAttributeType.objects.update_or_create(
@@ -300,5 +289,5 @@ class Command(BaseCommand):
                 "is_private": False,
                 "is_unique": False,
                 "is_changeable": False,
-            }
+            },
         )
