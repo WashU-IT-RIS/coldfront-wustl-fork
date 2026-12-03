@@ -560,10 +560,13 @@ class TestGetQuotas(TestCase):
                 date.today() - relativedelta(years=2),
                 date.today(),
             )
-            write_quota_history(storage_allocation.pk, this_date, quota_tib)
+            if this_date not in map(lambda quota: quota.get("date"), expected_quotas):
+                write_quota_history(storage_allocation.pk, this_date, quota_tib)
 
-            if this_date <= end_date:
-                expected_quotas.append({"quota": quota_tib * 2**10, "date": this_date})
+                if this_date <= end_date:
+                    expected_quotas.append(
+                        {"quota": quota_tib * 2**10, "date": this_date}
+                    )
 
         end_datetime = datetime.combine(end_date, time.min, tzinfo=timezone.utc)
         quotas = _get_quotas(storage_allocation.pk, end_date=end_datetime)
