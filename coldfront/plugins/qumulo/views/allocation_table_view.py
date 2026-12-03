@@ -1,7 +1,6 @@
 from typing import List
 
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.core.paginator import EmptyPage, Paginator
 from django.db.models import FloatField, Prefetch
 from django.db.models.functions import Cast
 from django.db.models.query import QuerySet
@@ -295,27 +294,14 @@ class AllocationTableView(LoginRequiredMixin, ListView):
 
         return view_list
 
-    def _handle_pagination(
-        self, allocation_list: List[AllocationListItem], page_num, page_size
-    ):
-        paginator = Paginator(allocation_list, page_size)
-
-        try:
-            next_page = paginator.page(page_num)
-        except EmptyPage:
-            next_page = paginator.page(paginator.num_pages)
-
-        return next_page
-
     def get_context_data(self, **kwargs):
         self.kwargs = kwargs
         if not hasattr(self, "object_list"):
             self.object_list = self.get_queryset()
+        # ListView's built-in pagination puts only the current page in
+        # context["object_list"]; self.object_list is the full, unpaginated list.
         context = super().get_context_data(**kwargs)
-        allocation_list = context.get("object_list", self.object_list)
-        context["allocation_list"] = allocation_list
-        allocations_count = len(allocation_list)
-        context["allocations_count"] = allocations_count
+        context["allocations_count"] = len(self.object_list)
 
         allocation_search_form = AllocationTableSearchForm(self.request.GET)
 
@@ -350,13 +336,5 @@ class AllocationTableView(LoginRequiredMixin, ListView):
             context["expand_accordion"] = "show"
         context["filter_parameters"] = filter_parameters
         context["filter_parameters_with_order_by"] = filter_parameters_with_order_by
-
-        page_num = self.request.GET.get("page")
-        if page_num is None or type(page_num) is not int:
-            page_num = 1
-
-        allocation_list = self._handle_pagination(
-            allocation_list, page_num, self.paginate_by
-        )
 
         return context
