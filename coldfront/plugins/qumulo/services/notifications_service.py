@@ -19,7 +19,6 @@ def compact_bytes(bytes_value, override_plurals=False):
 
 def send_email_for_near_limit_allocation(allocation_data: dict):
     allocation = Allocation.objects.filter(pk=allocation_data['id'])[0]
-    if allocation.project == 'project': breakpoint()
     user_receiver_list = allocation_user_recipients_for_ris(allocation.project)
 
     subject = 'Active Storage Near Its Quota'
