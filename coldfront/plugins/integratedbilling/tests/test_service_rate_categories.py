@@ -65,6 +65,7 @@ class TestServiceRateCategories(TestCase):
         model_name = "consumption"
         cycle = "monthly"
 
+        # the tier is not specified, so both active and archive categories should match for the given date and model
         categories = (
             ServiceRateCategory.rates.for_date(usage_date)
             .for_model(model_name)
@@ -72,9 +73,9 @@ class TestServiceRateCategories(TestCase):
         )
         self.assertGreater(categories.count(), 0)  # Ensure at least one match exists
         for category in categories:
-            assert category.model_name == model_name
-            assert category.cycle == cycle
-            assert category.start_date <= usage_date <= category.end_date
+            self.assertEqual(category.model_name, model_name)
+            self.assertEqual(category.cycle, cycle)
+            self.assertTrue(category.start_date <= usage_date <= category.end_date)
 
     def test_service_rate_category_edge_dates(self):
         model_name = "consumption"
@@ -122,4 +123,4 @@ class TestServiceRateCategories(TestCase):
             .for_cycle(cycle)
         )
 
-        assert categories.count() == 0  # Expecting no matches for invalid date
+        self.assertEqual(categories.count(), 0)  # Expecting no matches for invalid date

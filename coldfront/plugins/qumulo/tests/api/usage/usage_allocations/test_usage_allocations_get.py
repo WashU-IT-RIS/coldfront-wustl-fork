@@ -70,9 +70,9 @@ class TestUsageAllocationsGet(TestCase):
         user = UserFactory.create(is_superuser=True)
 
         end_path = fake.last_name()
-        [_, allocations] = create_ris_project_and_allocations_storage3(
+        storage_allocation = create_ris_project_and_allocations_storage3(
             f"/storage3/fs1/{end_path}"
-        )
+        ).get("allocations").get("storage_allocation")
 
         self.client.force_login(user)
         response = self.client.get("/qumulo/api/usage/allocations")
@@ -80,7 +80,7 @@ class TestUsageAllocationsGet(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.json()["allocations"]), 1)
 
-        saved_allocation = allocations["storage_allocation"]
+        saved_allocation = storage_allocation
         returned_allocation = response.json()["allocations"][0]
         self.assertEqual(returned_allocation["id"], saved_allocation.pk)
         self.assertEqual(
@@ -95,21 +95,25 @@ class TestUsageAllocationsGet(TestCase):
 
         for _ in range(expected_allocation_count):
             end_path = fake.last_name()
-            (_, allocations) = create_ris_project_and_allocations_storage3(
-                f"/storage3/fs1/{end_path}"
+            storage_allocation = (
+                create_ris_project_and_allocations_storage3(f"/storage3/fs1/{end_path}")
+                .get("allocations")
+                .get("storage_allocation")
             )
-            expected_allocation_ids.append(allocations["storage_allocation"].pk)
+            expected_allocation_ids.append(storage_allocation.pk)
 
         for _ in range(expected_allocation_count):
             end_path = fake.last_name()
-            (_, allocations) = create_ris_project_and_allocations_storage3(
-                f"/storage3/fs1/{end_path}",
-                None,
+            storage_allocation = (
+                create_ris_project_and_allocations_storage3(
+                    f"/storage3/fs1/{end_path}",
+                    None,
+                )
+                .get("allocations")
+                .get("storage_allocation")
             )
-            allocations["storage_allocation"].status = AllocationStatusChoiceFactory(
-                name="Pending"
-            )
-            allocations["storage_allocation"].save()
+            storage_allocation.status = AllocationStatusChoiceFactory(name="Pending")
+            storage_allocation.save()
 
         self.client.force_login(user)
         response = self.client.get("/qumulo/api/usage/allocations")
@@ -149,11 +153,11 @@ class TestUsageAllocationsGet(TestCase):
 
         for _ in range(expected_allocation_count):
             end_path = fake.last_name()
-            (_, allocations) = create_ris_project_and_allocations_storage3(
+            storage_allocation = create_ris_project_and_allocations_storage3(
                 f"/storage3/fs1/{end_path}", user.username
-            )
+            ).get("allocations").get("storage_allocation")
 
-            expected_allocation_ids.append(allocations["storage_allocation"].pk)
+            expected_allocation_ids.append(storage_allocation.pk)
 
         for _ in range(expected_allocation_count):
             end_path = fake.last_name()
@@ -183,14 +187,14 @@ class TestUsageAllocationsGet(TestCase):
 
         for _ in range(expected_allocation_count):
             end_path = fake.last_name()
-            [_, allocations] = create_ris_project_and_allocations_storage3(
+            storage_allocation = create_ris_project_and_allocations_storage3(
                 f"/storage3/fs1/{end_path}"
-            )
+            ).get("allocations").get("storage_allocation")
 
-            expected_allocation_ids.append(allocations["storage_allocation"].pk)
+            expected_allocation_ids.append(storage_allocation.pk)
 
             billing_contact_attribute = AllocationAttribute.objects.get(
-                allocation__pk=allocations["storage_allocation"].pk,
+                allocation__pk=storage_allocation.pk,
                 allocation_attribute_type__name="billing_contact",
             )
             billing_contact_attribute.value = user.username
@@ -224,14 +228,14 @@ class TestUsageAllocationsGet(TestCase):
 
         for _ in range(expected_allocation_count):
             end_path = fake.last_name()
-            [_, allocations] = create_ris_project_and_allocations_storage3(
+            storage_allocation = create_ris_project_and_allocations_storage3(
                 f"/storage3/fs1/{end_path}"
-            )
+            ).get("allocations").get("storage_allocation")
 
-            expected_allocation_ids.append(allocations["storage_allocation"].pk)
+            expected_allocation_ids.append(storage_allocation.pk)
 
             AllocationAttributeFactory(
-                allocation=allocations["storage_allocation"],
+                allocation=storage_allocation,
                 allocation_attribute_type__name="technical_contact",
                 value=user.username,
             )
@@ -265,32 +269,32 @@ class TestUsageAllocationsGet(TestCase):
         for _ in range(allocation_iterator):
             # pi accounts
             end_path = fake.last_name()
-            [_, allocations] = create_ris_project_and_allocations_storage3(
+            storage_allocation = create_ris_project_and_allocations_storage3(
                 f"/storage3/fs1/{end_path}", user.username
-            )
-            expected_allocation_ids.append(allocations["storage_allocation"].pk)
+            ).get("allocations").get("storage_allocation")
+            expected_allocation_ids.append(storage_allocation.pk)
 
             # billing accounts
-            [_, allocations] = create_ris_project_and_allocations_storage3(
+            storage_allocation = create_ris_project_and_allocations_storage3(
                 f"/storage3/fs1/{end_path}"
-            )
-            expected_allocation_ids.append(allocations["storage_allocation"].pk)
+            ).get("allocations").get("storage_allocation")
+            expected_allocation_ids.append(storage_allocation.pk)
 
             billing_contact_attribute = AllocationAttribute.objects.get(
-                allocation__pk=allocations["storage_allocation"].pk,
+                allocation__pk=storage_allocation.pk,
                 allocation_attribute_type__name="billing_contact",
             )
             billing_contact_attribute.value = user.username
             billing_contact_attribute.save()
 
             # technical accounts
-            [_, allocations] = create_ris_project_and_allocations_storage3(
+            storage_allocation = create_ris_project_and_allocations_storage3(
                 f"/storage3/fs1/{end_path}"
-            )
-            expected_allocation_ids.append(allocations["storage_allocation"].pk)
+            ).get("allocations").get("storage_allocation")
+            expected_allocation_ids.append(storage_allocation.pk)
 
             AllocationAttributeFactory(
-                allocation=allocations["storage_allocation"],
+                allocation=storage_allocation,
                 allocation_attribute_type__name="technical_contact",
                 value=user.username,
             )
@@ -323,17 +327,17 @@ class TestUsageAllocationsGet(TestCase):
 
         for _ in range(expected_allocation_count):
             end_path = fake.last_name()
-            [_, parent_allocations] = create_ris_project_and_allocations_storage3(
+            parent_storage_allocation = create_ris_project_and_allocations_storage3(
                 f"/storage3/fs1/{end_path}"
-            )
-            expected_allocation_ids.append(parent_allocations["storage_allocation"].pk)
+            ).get("allocations").get("storage_allocation")
+            expected_allocation_ids.append(parent_storage_allocation.pk)
 
-            [_, child_allocations] = create_ris_project_and_allocations_storage3(
+            child_storage_allocation = create_ris_project_and_allocations_storage3(
                 f"/storage3/fs1/{end_path}/Active/foo"
-            )
+            ).get("allocations").get("storage_allocation")
             create_allocation_linkage(
-                parent_allocations["storage_allocation"],
-                [child_allocations["storage_allocation"]],
+                parent_storage_allocation,
+                [child_storage_allocation],
             )
 
         self.client.force_login(user)

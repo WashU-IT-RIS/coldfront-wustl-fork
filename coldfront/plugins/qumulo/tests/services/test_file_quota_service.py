@@ -22,14 +22,15 @@ from coldfront.plugins.qumulo.tests.fixtures import (
 from coldfront.plugins.qumulo.tests.utils.mock_data import get_mock_quota_response
 from coldfront.plugins.qumulo.utils.mail import allocation_user_recipients_for_ris
 
+
 @patch.dict(os.environ, {"QUMULO_RESULT_SET_PAGE_LIMIT": "2000"})
 @patch.dict(os.environ, {"ALLOCATION_NEAR_LIMIT_THRESHOLD": "0.9"})
 class TestFileQuotaService(TestCase):
 
     def setUp(self):
         create_metadata_for_testing()
-        qumulo_info = json.loads(os.environ.get('QUMULO_INFO', '{}'))
-        storage_path = qumulo_info.get('Storage2', {}).get('path', '')
+        qumulo_info = json.loads(os.environ.get("QUMULO_INFO", "{}"))
+        storage_path = qumulo_info.get("Storage2", {}).get("path", "")
         self.mock_quota_allocations = [
             {
                 "path": f"{storage_path}/near_limit",
@@ -76,17 +77,17 @@ class TestFileQuotaService(TestCase):
             os.environ,
             {
                 "QUMULO_INFO": (
-                    '{'
-                        '"Storage2": {'
-                            '"path": "/storage-test-path/fs1",'
-                            '"host": "storage-test-host.ris.wustl.edu",'
-                            '"port": "8000",'
-                            '"user": "storageUser",'
-                            '"pass": "storagePassword"'
-                        '}'
-                    '}'
+                    "{"
+                    '"Storage2": {'
+                    '"path": "/storage-test-path/fs1",'
+                    '"host": "storage-test-host.ris.wustl.edu",'
+                    '"port": "8000",'
+                    '"user": "storageUser",'
+                    '"pass": "storagePassword"'
+                    "}"
+                    "}"
                 )
-            }
+            },
         )
         cls.env_patcher.start()
 
@@ -134,7 +135,9 @@ class TestFileQuotaService(TestCase):
         create_connection_mock.return_value = self.qumulo_api
         allocations_near_limit = get_file_system_allocations_near_limit()
         for quota in allocations_near_limit:
-            project, _ = create_ris_project_and_allocations_storage2(storage_filesystem_path=quota["path"])
+            project = create_ris_project_and_allocations_storage2(
+                storage_filesystem_path=quota["path"]
+            )["project"]
             recipients = allocation_user_recipients_for_ris(project)
             self.assertIsInstance(recipients, list)
             self.assertTrue(all(Email.to_python(email) for email in recipients))
@@ -146,7 +149,9 @@ class TestFileQuotaService(TestCase):
         qumulo_api_mock.return_value = self.qumulo_api
         allocations_near_limit = get_file_system_allocations_near_limit()
         for quota in allocations_near_limit:
-            project, _ = create_ris_project_and_allocations_storage2(storage_filesystem_path=quota["path"])
+            project = create_ris_project_and_allocations_storage2(
+                storage_filesystem_path=quota["path"]
+            )["project"]
             recipients = allocation_user_recipients_for_ris(project)
             self.assertIsInstance(recipients, list)
             self.assertTrue(all(Email.to_python(recipient) for recipient in recipients))
@@ -159,12 +164,11 @@ class TestFileQuotaService(TestCase):
     ):
         qumulo_api_mock.return_value = self.qumulo_api
         allocations_near_limit = get_file_system_allocations_near_limit()
-        for quota in allocations_near_limit:
-            project, _ = create_ris_project_and_allocations_storage2(storage_filesystem_path=quota["path"])
-
         notify_users_with_allocations_near_limit()
         for quota in allocations_near_limit:
-            project, _ = create_ris_project_and_allocations_storage2(storage_filesystem_path=quota["path"])
+            project = create_ris_project_and_allocations_storage2(
+                storage_filesystem_path=quota["path"]
+            )["project"]
             recipients = allocation_user_recipients_for_ris(project)
             self.assertIsInstance(recipients, list)
             self.assertTrue(all(Email.to_python(recipient) for recipient in recipients))

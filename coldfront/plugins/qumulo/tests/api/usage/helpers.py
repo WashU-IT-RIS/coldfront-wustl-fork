@@ -21,10 +21,14 @@ from freezegun import freeze_time
 def create_allocation_with_usage(
     quota_tib: int = 5, usage_gib: float = 3.25
 ) -> Tuple[Allocation, AllocationAttributeUsage]:
-    _, allocations = create_ris_project_and_allocations_storage3(
-        storage_filesystem_path="/storage3/fs1/testuser",
+    storage_allocation = (
+        create_ris_project_and_allocations_storage3(
+            storage_filesystem_path="/storage3/fs1/testuser",
+        )
+        .get("allocations")
+        .get("storage_allocation")
     )
-    storage_allocation = allocations["storage_allocation"]
+
     storage_quota = AllocationAttribute.objects.get(
         allocation=storage_allocation, allocation_attribute_type__name="storage_quota"
     )
@@ -33,9 +37,9 @@ def create_allocation_with_usage(
     storage_quota.save()
 
     quota_usage: AllocationAttributeUsage = AllocationAttributeUsageFactory(
-        allocation_attribute=allocations[
-            "storage_allocation"
-        ].allocationattribute_set.get(allocation_attribute_type__name="storage_quota"),
+        allocation_attribute=storage_allocation.allocationattribute_set.get(
+            allocation_attribute_type__name="storage_quota"
+        ),
         value=usage_gib * 2**30,
     )
 

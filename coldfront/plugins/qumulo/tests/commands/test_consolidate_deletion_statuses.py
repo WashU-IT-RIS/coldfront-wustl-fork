@@ -19,24 +19,24 @@ class ConsolidateDeletionStatusesCommandTest(TestCase):
         self.unrelated_status = AllocationStatusChoiceFactory(name="Deleted")
         self.legacy_allocations = []
         for index in range(2):
-            _, allocations = create_ris_project_and_allocations_storage2(
+            allocations = create_ris_project_and_allocations_storage2(
                 storage_filesystem_path=f"/tmp/legacy-{index}"
-            )
+            )['allocations']
             allocation = allocations["storage_allocation"]
             allocation.status = self.legacy_status
             allocation.save(update_fields=["status"])
             self.legacy_allocations.append(allocation)
 
-        _, allocations = create_ris_project_and_allocations_storage2(
+        allocations = create_ris_project_and_allocations_storage2(
             storage_filesystem_path="/tmp/correct"
-        )
+        )['allocations']
         self.correct_allocation = allocations["storage_allocation"]
         self.correct_allocation.status = self.correct_status
         self.correct_allocation.save(update_fields=["status"])
 
-        _, allocations = create_ris_project_and_allocations_storage2(
+        allocations = create_ris_project_and_allocations_storage2(
             storage_filesystem_path="/tmp/unrelated"
-        )
+        )['allocations']
         self.unrelated_allocation = allocations["storage_allocation"]
         self.unrelated_allocation.status = self.unrelated_status
         self.unrelated_allocation.save(update_fields=["status"])
