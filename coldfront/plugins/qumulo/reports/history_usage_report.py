@@ -9,6 +9,7 @@ from datetime import date
 
 from pint import UnitRegistry
 
+#TODO: Replace hardcoded usage date with a configurable option or environment variable.
 usage_date = date(2026, 12, 1)
 
 #TODO: Replace hardcoded input file path with a configurable option or environment variable.
@@ -100,6 +101,7 @@ users_by_username = {
 # LEFT OUTER JOIN: input keys (user) -> project PI -> allocations.
 # Every input key produces at least one row; missing data is left blank.
 # entry example: (first_name, last_name, username, storage_filesystem_path, storage_quota_usage_tb)
+# TODO: Folded into the ORM staement above to avoid the manual join here.
 for username in washu_keys:
     first_name, last_name = users_by_username.get(username, ("", ""))
     allocations = allocations_by_username.get(username) or [(None, None)]
