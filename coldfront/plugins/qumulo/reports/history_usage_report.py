@@ -6,8 +6,9 @@ from datetime import date
 from coldfront.core.billing.models import AllocationUsage
 from coldfront.core.constants import BILLABLE_STATUSES
 
-# TODO: Replace hardcoded usage date with a configurable option or environment variable.
+# TODO: Replace hardcoded usage date and tier list (Active or Archive) with a configurable option or environment variable.
 usage_date = date(2026, 12, 1)
+tier_list = ["Active"]
 
 # TODO: Replace hardcoded input file path with a configurable option or environment variable.
 with open("/tmp/input_keys.txt", "r") as input_file:
@@ -29,6 +30,7 @@ allocation_usage_for_month = (
         usage_date=usage_date,
         status_lower__in=BILLABLE_STATUSES,
         sponsor_pi__in=washu_keys,
+        tier__in=tier_list,
     )
     .annotate(
         first_name=pi_first_name,
