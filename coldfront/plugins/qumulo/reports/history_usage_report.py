@@ -59,8 +59,8 @@ for washukey in washu_keys:
         if sponsor_pi == washukey:
             allocation_dict[washukey].append(
                 {
-                    "first_name": first_name,
-                    "last_name": last_name,
+                    "first_name": first_name if first_name else "",
+                    "last_name": last_name if last_name else "",
                     "sponsor_pi": sponsor_pi,
                     "filesystem_path": filesystem_path,
                     "usage_tb": usage_tb,
