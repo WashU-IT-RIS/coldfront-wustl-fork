@@ -49,12 +49,12 @@ for first_name, last_name, email, washukey in sponsor_pis:
                 }
             )
 
+print(f"Started printing report for usage date: {usage_date}")
+
 # print allocation dictionary for each WashU key
 with open(f"/tmp/output_{usage_date}.csv", "w") as output_file:
     for washukey, data in allocation_dict.items():
         allocations = data["allocations"]
-        print(f"Processing WashU key: {washukey}")
-        print(f"Allocations for WashU key {washukey}: {allocations}")
         if not allocations:
             output_file.write(
                 f"{data['first_name']},{data['last_name']},{data['email']},{washukey},,,\n"
@@ -66,4 +66,5 @@ with open(f"/tmp/output_{usage_date}.csv", "w") as output_file:
                 f"{data['email']}, {washukey}, {allocation['filesystem_path']}, "
                 f"{allocation['usage_tb']}, {allocation['usage_date']}\n"
             )
-        print(f"Finished processing WashU key: {washukey}")
+
+print(f"Finished printing report for usage date: {usage_date}")
