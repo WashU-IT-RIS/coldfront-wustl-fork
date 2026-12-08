@@ -7,11 +7,11 @@ from coldfront.core.billing.models import AllocationUsage
 from coldfront.core.constants import BILLABLE_STATUSES
 
 # TODO: Replace hardcoded usage date with a configurable option or environment variable.
-usage_date = date(2026, 11, 30)
+usage_date = date(2026, 12, 1)
 
 # TODO: Replace hardcoded input file path with a configurable option or environment variable.
-with open("/tmp/input_keys.txt", "r") as f:
-    washu_keys = [line.strip() for line in f if line.strip()]
+with open("/tmp/input_keys.txt", "r") as output_file:
+    washu_keys = [line.strip() for line in output_file if line.strip()]
 
 
 pi_first_name = Subquery(
@@ -26,7 +26,7 @@ pi_last_name = Subquery(
 allocation_usage_for_month = (
     AllocationUsage.objects.annotate(status_lower=Lower("status"))
     .filter(
-        usage_date__gte=usage_date,
+        usage_date=usage_date,
         status_lower__in=BILLABLE_STATUSES,
         sponsor_pi__in=washu_keys,
     )
@@ -44,6 +44,7 @@ allocation_usage_for_month = (
     )
 )
 
+# Initialize a dictionary to store  allocation usage gathered for the month
 allocation_dict = {}
 for washukey in washu_keys:
     allocation_dict[washukey] = []
@@ -67,13 +68,16 @@ for washukey in washu_keys:
                 }
             )
 
-for washukey, allocations in allocation_dict.items():
-    if not allocations:
-        print(f",,{washukey},,,")
-        continue
-    for allocation in allocations:
-        print(
-            f"{allocation['first_name']}, {allocation['last_name']}, "
-            f"{allocation['sponsor_pi']}, {allocation['filesystem_path']}, "
-            f"{allocation['usage_tb']}, {allocation['usage_date']}"
-        )
+# print allocation dictionary for each WashU key
+with open(f"/tmp/output_{usage_date}.csv", "w") as output_file:
+    for washukey, allocations in allocation_dict.items():
+        if not allocations:
+            output_file.write(f",,{washukey},,,\n")
+            continue
+
+        for allocation in allocations:
+            output_file.write(
+                f"{allocation['first_name']}, {allocation['last_name']}, "
+                f"{allocation['sponsor_pi']}, {allocation['filesystem_path']}, "
+                f"{allocation['usage_tb']}, {allocation['usage_date']}\n"
+            )
