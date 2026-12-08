@@ -11,17 +11,8 @@ usage_date = date(2026, 12, 1)
 tier_list = ["Active"]
 
 # TODO: Replace hardcoded input file path with a configurable option or environment variable.
-with open("/tmp/input_keys.txt", "r") as input_file:
-    washu_keys = [line.strip() for line in input_file if line.strip()]
-
-
-pi_first_name = Subquery(
-    User.objects.filter(username=OuterRef("sponsor_pi")).values("first_name")[:1]
-)
-
-pi_last_name = Subquery(
-    User.objects.filter(username=OuterRef("sponsor_pi")).values("last_name")[:1]
-)
+with open("/tmp/sponsor_pis.csv", "r") as input_file:
+    sponsor_pis = [line.strip().split(",") for line in input_file if line.strip()]
 
 
 allocation_usage_for_month = (
@@ -29,16 +20,10 @@ allocation_usage_for_month = (
     .filter(
         usage_date=usage_date,
         status_lower__in=BILLABLE_STATUSES,
-        sponsor_pi__in=washu_keys,
+        sponsor_pi__in=[pi[3] for pi in sponsor_pis],
         tier__in=tier_list,
     )
-    .annotate(
-        first_name=pi_first_name,
-        last_name=pi_last_name,
-    )
     .values_list(
-        "first_name",
-        "last_name",
         "sponsor_pi",
         "filesystem_path",
         "usage_tb",
@@ -48,37 +33,43 @@ allocation_usage_for_month = (
 
 # Initialize a dictionary to store  allocation usage gathered for the month
 allocation_dict = {}
-for washukey in washu_keys:
-    allocation_dict[washukey] = []
-    for (
-        first_name,
-        last_name,
-        sponsor_pi,
-        filesystem_path,
-        usage_tb,
-        usage_date,
-    ) in allocation_usage_for_month:
-        if sponsor_pi == washukey:
-            allocation_dict[washukey].append(
+for first_name, last_name, email, washukey in sponsor_pis:
+    allocation_dict[washukey] = {
+        "first_name": first_name,
+        "last_name": last_name,
+        "email": email,
+        "washukey": washukey,
+        "allocations": [],
+    }
+    for allocation in allocation_usage_for_month:
+        if allocation[0] == washukey:
+            allocation_dict[washukey]["allocations"].append(
                 {
-                    "first_name": first_name if first_name else "",
-                    "last_name": last_name if last_name else "",
-                    "sponsor_pi": sponsor_pi,
-                    "filesystem_path": filesystem_path,
-                    "usage_tb": usage_tb,
-                    "usage_date": usage_date,
+                    "first_name": first_name,
+                    "last_name": last_name,
+                    "email": email,
+                    "washukey": washukey,
+                    "filesystem_path": allocation[1],
+                    "usage_tb": allocation[2],
+                    "usage_date": allocation[3],
                 }
             )
 
 # print allocation dictionary for each WashU key
 with open(f"/tmp/output_{usage_date}.csv", "w") as output_file:
-    for washukey, allocations in allocation_dict.items():
+    for washukey, data in allocation_dict.items():
+        allocations = data["allocations"]
+        print(f"Processing WashU key: {washukey}")
+        print(f"Allocations for WashU key {washukey}: {allocations}")
         if not allocations:
-            output_file.write(f",,{washukey},,,\n")
+            output_file.write(
+                f"{data['first_name']},{data['last_name']},{data['email']},{washukey},,,\n"
+            )
             continue
         for allocation in allocations:
             output_file.write(
                 f"{allocation['first_name']}, {allocation['last_name']}, "
-                f"{allocation['sponsor_pi']}, {allocation['filesystem_path']}, "
+                f"{allocation['email']}, {allocation['washukey']}, {allocation['filesystem_path']}, "
                 f"{allocation['usage_tb']}, {allocation['usage_date']}\n"
             )
+        print(f"Finished processing WashU key: {washukey}")
