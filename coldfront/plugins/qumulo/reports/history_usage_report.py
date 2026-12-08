@@ -3,6 +3,7 @@ from coldfront.core.allocation.models import (
     AllocationAttribute,
     AllocationAttributeUsage,
 )
+from django.contrib.auth.models import User
 from django.db.models import OuterRef, Subquery
 from datetime import date
 
@@ -10,8 +11,9 @@ from pint import UnitRegistry
 
 usage_date = date(2026, 12, 1)
 
-with open("input_keys", "r") as f:
-    washu_keys = [line.strip() for line in f]
+#TODO: Replace hardcoded input file path with a configurable option or environment variable.
+with open("/tmp/input_keys.txt", "r") as f:
+    washu_keys = [line.strip() for line in f if line.strip()]
 
 storage_filesystem_path_sub_query = Subquery(
     AllocationAttribute.objects.filter(
@@ -63,7 +65,19 @@ usages_date_for_active_allocations = usages_date_for_active_allocations.filter(
 unit_registry = UnitRegistry()
 
 
-# entry example: (first_name, last_name, username, storage_filesystem_path, storage_quota_usage)
+def to_tb(storage_quota_usage):
+    if not storage_quota_usage:
+        return 0
+    return round(
+        (max(0, storage_quota_usage) * unit_registry.byte)
+        .to(unit_registry.terabyte)
+        .magnitude,
+        2,
+    )
+
+
+# Group allocation rows by PI username (right side of the join).
+allocations_by_username = {}
 for (
     first_name,
     last_name,
@@ -71,16 +85,27 @@ for (
     storage_filesystem_path,
     storage_quota_usage,
 ) in usages_date_for_active_allocations:
-    storage_quota_usage_tb = (
-        round(
-            (max(0, storage_quota_usage or 0) * unit_registry.byte)
-            .to(unit_registry.terabyte)
-            .magnitude,
-            2,
+    allocations_by_username.setdefault(username, []).append(
+        (storage_filesystem_path, storage_quota_usage)
+    )
+
+# Names for every requested user that exists, even without a project/allocation.
+users_by_username = {
+    username: (first_name, last_name)
+    for username, first_name, last_name in User.objects.filter(
+        username__in=washu_keys
+    ).values_list("username", "first_name", "last_name")
+}
+
+# LEFT OUTER JOIN: input keys (user) -> project PI -> allocations.
+# Every input key produces at least one row; missing data is left blank.
+# entry example: (first_name, last_name, username, storage_filesystem_path, storage_quota_usage_tb)
+for username in washu_keys:
+    first_name, last_name = users_by_username.get(username, ("", ""))
+    allocations = allocations_by_username.get(username) or [(None, None)]
+    for storage_filesystem_path, storage_quota_usage in allocations:
+        print(
+            f"{first_name}, {last_name}, {username}, "
+            f"{storage_filesystem_path or ''}, "
+            f"{to_tb(storage_quota_usage) if storage_filesystem_path else ''}"
         )
-        if storage_quota_usage
-        else 0
-    )
-    print(
-        f"{first_name}, {last_name}, {username}, {storage_filesystem_path}, {storage_quota_usage_tb}"
-    )
