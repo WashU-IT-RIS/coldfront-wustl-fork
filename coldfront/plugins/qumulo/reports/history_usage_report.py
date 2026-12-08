@@ -1,5 +1,3 @@
-from django.contrib.auth.models import User
-from django.db.models import OuterRef, Subquery
 from django.db.models.functions import Lower
 from datetime import date
 
