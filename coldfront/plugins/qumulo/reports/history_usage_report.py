@@ -43,10 +43,6 @@ for first_name, last_name, email, washukey in sponsor_pis:
         if allocation[0] == washukey:
             allocation_dict[washukey]["allocations"].append(
                 {
-                    "first_name": first_name,
-                    "last_name": last_name,
-                    "email": email,
-                    "washukey": washukey,
                     "filesystem_path": allocation[1],
                     "usage_tb": allocation[2],
                     "usage_date": allocation[3],
@@ -66,8 +62,8 @@ with open(f"/tmp/output_{usage_date}.csv", "w") as output_file:
             continue
         for allocation in allocations:
             output_file.write(
-                f"{allocation['first_name']}, {allocation['last_name']}, "
-                f"{allocation['email']}, {allocation['washukey']}, {allocation['filesystem_path']}, "
+                f"{data['first_name']}, {data['last_name']}, "
+                f"{data['email']}, {washukey}, {allocation['filesystem_path']}, "
                 f"{allocation['usage_tb']}, {allocation['usage_date']}\n"
             )
         print(f"Finished processing WashU key: {washukey}")
