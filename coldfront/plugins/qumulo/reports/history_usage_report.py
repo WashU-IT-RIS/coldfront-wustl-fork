@@ -10,8 +10,8 @@ from coldfront.core.constants import BILLABLE_STATUSES
 usage_date = date(2026, 12, 1)
 
 # TODO: Replace hardcoded input file path with a configurable option or environment variable.
-with open("/tmp/input_keys.txt", "r") as output_file:
-    washu_keys = [line.strip() for line in output_file if line.strip()]
+with open("/tmp/input_keys.txt", "r") as input_file:
+    washu_keys = [line.strip() for line in input_file if line.strip()]
 
 
 pi_first_name = Subquery(
@@ -74,7 +74,6 @@ with open(f"/tmp/output_{usage_date}.csv", "w") as output_file:
         if not allocations:
             output_file.write(f",,{washukey},,,\n")
             continue
-
         for allocation in allocations:
             output_file.write(
                 f"{allocation['first_name']}, {allocation['last_name']}, "
