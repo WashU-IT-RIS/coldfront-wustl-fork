@@ -1,113 +1,79 @@
-from coldfront.core.allocation.models import (
-    Allocation,
-    AllocationAttribute,
-    AllocationAttributeUsage,
-)
 from django.contrib.auth.models import User
 from django.db.models import OuterRef, Subquery
+from django.db.models.functions import Lower
 from datetime import date
 
-from pint import UnitRegistry
+from coldfront.core.billing.models import AllocationUsage
+from coldfront.core.constants import BILLABLE_STATUSES
 
-#TODO: Replace hardcoded usage date with a configurable option or environment variable.
-usage_date = date(2026, 12, 1)
+# TODO: Replace hardcoded usage date with a configurable option or environment variable.
+usage_date = date(2026, 11, 30)
 
-#TODO: Replace hardcoded input file path with a configurable option or environment variable.
+# TODO: Replace hardcoded input file path with a configurable option or environment variable.
 with open("/tmp/input_keys.txt", "r") as f:
     washu_keys = [line.strip() for line in f if line.strip()]
 
-storage_filesystem_path_sub_query = Subquery(
-    AllocationAttribute.objects.filter(
-        allocation=OuterRef("pk"),
-        allocation_attribute_type__name="storage_filesystem_path",
-    ).values("value")
+
+pi_first_name = Subquery(
+    User.objects.filter(username=OuterRef("sponsor_pi")).values("first_name")[:1]
 )
 
-usage_sub_query = Subquery(
-    AllocationAttributeUsage.history.filter(
-        allocation_attribute__allocation=OuterRef("pk"),
-        allocation_attribute__allocation_attribute_type__name="storage_quota",
-        history_date__date=usage_date,
-    ).values("value"),
+pi_last_name = Subquery(
+    User.objects.filter(username=OuterRef("sponsor_pi")).values("last_name")[:1]
 )
 
-usages_date_for_active_allocations = (
-    (
-        Allocation.objects.parents()
-        .active_storage()
-        .consumption()
-        .annotate(storage_filesystem_path=storage_filesystem_path_sub_query)
-        .annotate(storage_quota_usage=usage_sub_query)
-        .order_by(
-            "project__pi__last_name",
-            "project__pi__first_name",
-            "storage_filesystem_path",
-        )
+
+allocation_usage_for_month = (
+    AllocationUsage.objects.annotate(status_lower=Lower("status"))
+    .filter(
+        usage_date__gte=usage_date,
+        status_lower__in=BILLABLE_STATUSES,
+        sponsor_pi__in=washu_keys,
     )
-    .select_related(
-        "project__pi__first_name",
-        "project__pi__last_name",
-        "project__pi__username",
+    .annotate(
+        first_name=pi_first_name,
+        last_name=pi_last_name,
     )
     .values_list(
-        "project__pi__first_name",
-        "project__pi__last_name",
-        "project__pi__username",
-        "storage_filesystem_path",
-        "storage_quota_usage",
+        "first_name",
+        "last_name",
+        "sponsor_pi",
+        "filesystem_path",
+        "usage_tb",
+        "usage_date",
     )
 )
 
-usages_date_for_active_allocations = usages_date_for_active_allocations.filter(
-    project__pi__username__in=washu_keys
-)
+allocation_dict = {}
+for washukey in washu_keys:
+    allocation_dict[washukey] = []
+    for (
+        first_name,
+        last_name,
+        sponsor_pi,
+        filesystem_path,
+        usage_tb,
+        usage_date,
+    ) in allocation_usage_for_month:
+        if sponsor_pi == washukey:
+            allocation_dict[washukey].append(
+                {
+                    "first_name": first_name,
+                    "last_name": last_name,
+                    "sponsor_pi": sponsor_pi,
+                    "filesystem_path": filesystem_path,
+                    "usage_tb": usage_tb,
+                    "usage_date": usage_date,
+                }
+            )
 
-
-unit_registry = UnitRegistry()
-
-
-def to_tb(storage_quota_usage):
-    if not storage_quota_usage:
-        return 0
-    return round(
-        (max(0, storage_quota_usage) * unit_registry.byte)
-        .to(unit_registry.terabyte)
-        .magnitude,
-        2,
-    )
-
-
-# Group allocation rows by PI username (right side of the join).
-allocations_by_username = {}
-for (
-    first_name,
-    last_name,
-    username,
-    storage_filesystem_path,
-    storage_quota_usage,
-) in usages_date_for_active_allocations:
-    allocations_by_username.setdefault(username, []).append(
-        (storage_filesystem_path, storage_quota_usage)
-    )
-
-# Names for every requested user that exists, even without a project/allocation.
-users_by_username = {
-    username: (first_name, last_name)
-    for username, first_name, last_name in User.objects.filter(
-        username__in=washu_keys
-    ).values_list("username", "first_name", "last_name")
-}
-
-# LEFT OUTER JOIN: input keys (user) -> project PI -> allocations.
-# Every input key produces at least one row; missing data is left blank.
-# entry example: (first_name, last_name, username, storage_filesystem_path, storage_quota_usage_tb)
-# TODO: Folded into the ORM staement above to avoid the manual join here.
-for username in washu_keys:
-    first_name, last_name = users_by_username.get(username, ("", ""))
-    allocations = allocations_by_username.get(username) or [(None, None)]
-    for storage_filesystem_path, storage_quota_usage in allocations:
+for washukey, allocations in allocation_dict.items():
+    if not allocations:
+        print(f",,{washukey},,,")
+        continue
+    for allocation in allocations:
         print(
-            f"{first_name}, {last_name}, {username}, "
-            f"{storage_filesystem_path or ''}, "
-            f"{to_tb(storage_quota_usage) if storage_filesystem_path else ''}"
+            f"{allocation['first_name']}, {allocation['last_name']}, "
+            f"{allocation['sponsor_pi']}, {allocation['filesystem_path']}, "
+            f"{allocation['usage_tb']}, {allocation['usage_date']}"
         )
