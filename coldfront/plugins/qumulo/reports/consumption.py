@@ -75,7 +75,7 @@ def generate_comsumption_usage_report_for(
         ).values("value")
     )
     active_allocations = (
-        Allocation.objects.parent()
+        Allocation.objects.parents()
         .active_storage()
         .consumption()
         .values("id")
