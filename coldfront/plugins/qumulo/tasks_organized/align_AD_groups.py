@@ -1,14 +1,25 @@
+from datetime import date
 from pprint import pprint
+import json
+
+from django.core.mail import EmailMessage
 
 from coldfront.core.allocation.models import (
     Allocation,
     AllocationUser,
     AllocationAttribute,
 )
+from coldfront.core.utils.common import import_from_settings
 from coldfront.plugins.qumulo.utils.active_directory_api import ActiveDirectoryAPI
 
+EMAIL_SENDER = import_from_settings("EMAIL_SENDER")
+EMAIL_ADMIN_LIST = import_from_settings("EMAIL_ADMIN_LIST", [])
+EMAIL_ENABLED = import_from_settings("EMAIL_ENABLED", False)
 
-def align_ad_groups():
+
+# Compare allocation users against AD group members and gather misalignments.
+# If dry_run is False, edit allocation to match AD group membership.
+def align_ad_groups(dry_run: bool = True):
     storage_allocation_pks = Allocation.objects.active_storage().values_list(
         "pk", flat=True
     )
@@ -70,4 +81,26 @@ def align_ad_groups():
                 }
             )
 
-    pprint(misalignments)
+    if misalignments:
+        if dry_run:
+            if EMAIL_ENABLED:
+                _email_misalignments_report(misalignments)
+            else:
+                pprint(misalignments)
+
+
+def _email_misalignments_report(misalignments: list) -> None:
+    today = date.today().isoformat()
+    attachment = (
+        f"ad_group_misalignments_{today}.json",
+        json.dumps(misalignments, indent=4),
+        "application/json",
+    )
+    message = EmailMessage(
+        subject=f"AD group misalignment report ({today})",
+        body="Attached is the list of storage ACL allocations whose users do not match their AD group members.",
+        from_email=EMAIL_SENDER,
+        to=EMAIL_ADMIN_LIST,
+        attachments=[attachment],
+    )
+    message.send(fail_silently=False)
