@@ -3,7 +3,6 @@ from unittest.mock import patch, call, MagicMock
 from coldfront.plugins.qumulo.utils.active_directory_api import ActiveDirectoryAPI
 from ldap3 import MODIFY_DELETE
 
-
 os_environ = {
     "AD_SERVER_NAME": "test_server",
     "AD_USERNAME": "test_user",
@@ -288,7 +287,9 @@ class TestActiveDirectoryAPI(TestCase):
         ]
 
         result = self.ad_api.get_user_with_email(wustlkey)
-        self.assertEqual(result["attributes"], {attr: "value" for attr in expected_attributes})
+        self.assertEqual(
+            result["attributes"], {attr: "value" for attr in expected_attributes}
+        )
 
         search_base = self.mock_connection.search.call_args.args[0]
         search_filter = self.mock_connection.search.call_args.args[1]
