@@ -9,8 +9,12 @@ from coldfront.core.allocation.models import (
     AllocationUser,
     AllocationAttribute,
 )
+from django.contrib.auth.models import User
 from coldfront.core.utils.common import import_from_settings
 from coldfront.plugins.qumulo.utils.active_directory_api import ActiveDirectoryAPI
+from coldfront.plugins.qumulo.utils.update_user_data import (
+    update_user_with_additional_data,
+)
 
 EMAIL_SENDER = import_from_settings("EMAIL_SENDER")
 EMAIL_ADMIN_LIST = import_from_settings("EMAIL_ADMIN_LIST", [])
@@ -82,23 +86,49 @@ def align_ad_groups(dry_run: bool = True):
             )
 
     if misalignments:
-        if dry_run:
-            if EMAIL_ENABLED:
-                _email_misalignments_report(misalignments)
-            else:
-                pprint(misalignments)
+        if EMAIL_ENABLED:
+            _email_misalignments_report(misalignments, dry_run=dry_run)
+        else:
+            pprint(misalignments)
+
+        if not dry_run:
+            _run_alignment(misalignments)
 
 
-def _email_misalignments_report(misalignments: list) -> None:
+def _run_alignment(misalignments: list) -> None:
+    for misalignment in misalignments:
+        allocation = Allocation.objects.get(pk=misalignment["allocation_pk"])
+
+        for username in misalignment["in_allocation_not_in_ad"]:
+            allocation_user = AllocationUser.objects.get(
+                allocation=allocation, user__username=username
+            )
+            allocation_user.delete()
+
+        for username in misalignment["in_ad_not_in_allocation"]:
+            try:
+                user = User.objects.get(username=username)
+            except User.DoesNotExist:
+                user = update_user_with_additional_data(username)
+
+            AllocationUser.objects.create(allocation=allocation, user=user)
+
+
+def _email_misalignments_report(misalignments: list, dry_run: bool = True) -> None:
     today = date.today().isoformat()
     attachment = (
         f"ad_group_misalignments_{today}.json",
         json.dumps(misalignments, indent=4),
         "application/json",
     )
+
+    body = "Attached is the list of storage ACL allocations whose users do not match their AD group members."
+    if not dry_run:
+        body += " Coldfront records will be updated to reflect the current AD group membership."
+
     message = EmailMessage(
         subject=f"AD group misalignment report ({today})",
-        body="Attached is the list of storage ACL allocations whose users do not match their AD group members.",
+        body=body,
         from_email=EMAIL_SENDER,
         to=EMAIL_ADMIN_LIST,
         attachments=[attachment],
