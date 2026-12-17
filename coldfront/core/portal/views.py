@@ -49,7 +49,7 @@ def home(request):
         except AttributeError:
             pass
     else:  
-        return redirect('user:login')
+        return redirect('login')
 
     if 'coldfront.plugins.system_monitor' in settings.INSTALLED_APPS:
         from coldfront.plugins.system_monitor.utils import get_system_monitor_context
