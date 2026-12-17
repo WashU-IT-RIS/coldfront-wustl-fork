@@ -4,6 +4,7 @@ from ldap3 import Server, Connection, ALL, NTLM, MODIFY_DELETE
 from ldap3.extend.microsoft.addMembersToGroups import (
     ad_add_members_to_groups,
 )
+from ldap3.utils.conv import escape_filter_chars
 
 import os
 import re
@@ -45,14 +46,12 @@ class ActiveDirectoryAPI:
 
         memberof_clause = f"(memberOf={memberof_dn})" if memberof_dn else ""
 
-        search_filter = (
-            f"(&(objectClass=person)(sAMAccountName={wustlkey}){memberof_clause})"
-        )
+        search_filter = f"(&(objectClass=person)(sAMAccountName={escape_filter_chars(wustlkey)}){memberof_clause})"
 
         self.conn.search(search_base, search_filter, attributes=attributes)
 
         if not self.conn.response:
-            raise ValueError("Invalid wustlkey")
+            raise ValueError(f"Invalid wustlkey: {wustlkey}")
 
         return self.conn.response[0]
 
@@ -96,6 +95,28 @@ class ActiveDirectoryAPI:
 
         member_filter_base = lambda member: f"(sAMAccountName={member})"
         member_filters = f"(|{''.join(map(member_filter_base, account_names))})"
+
+        self.conn.search(
+            search_base,
+            f"(&(|(objectClass=group)(objectClass=person)){member_filters})",
+            attributes=["sAMAccountName", "objectClass"],
+        )
+
+        if not self.conn.response:
+            return []
+
+        return self.conn.response
+
+    def get_members_by_dn(self, dns: list[str]):
+        if not dns:
+            return []
+
+        search_base = "dc=accounts,dc=ad,dc=wustl,dc=edu"
+
+        member_filter_base = (
+            lambda member: f"(distinguishedName={escape_filter_chars(member)})"
+        )
+        member_filters = f"(|{''.join(map(member_filter_base, dns))})"
 
         self.conn.search(
             search_base,
@@ -171,6 +192,32 @@ class ActiveDirectoryAPI:
     def get_group_dn(self, group_name: str) -> str:
         return self.get_group(group_name)["dn"]
 
+    def get_group_members(self, group_name: str) -> list[dict]:
+        groups_OU = os.environ.get("AD_GROUPS_OU")
+
+        cleaned_group_name = escape_filter_chars(group_name.strip())
+
+        self.conn.search(
+            search_base=groups_OU,
+            search_filter=f"(&(objectClass=group)(sAMAccountName={cleaned_group_name}))",
+            attributes=["member"],
+        )
+
+        if not self.conn.response:
+            raise ValueError("Invalid group DN")
+
+        member_dns: list[str] = (
+            self.conn.response[0].get("attributes", {}).get("member")
+        )
+
+        members = self.get_members_by_dn(member_dns)
+
+        members = map(
+            lambda member: member.get("attributes", {}).get("sAMAccountName"), members
+        )
+
+        return list(members)
+
     def delete_ad_group(self, group_name: str):
         group_dn = self.get_group_dn(group_name)
 
@@ -201,8 +248,8 @@ class ActiveDirectoryAPI:
                 "wustlkey must be provided and must contain only letters, digits, '.', '-', or '_'"
             )
 
-        # TODO Consider making the search base configurable via environment variable 
-        # or add it to the get_user as a default. 
+        # TODO Consider making the search base configurable via environment variable
+        # or add it to the get_user as a default.
         current_people_ou = "OU=Current,OU=People,DC=accounts,DC=ad,DC=wustl,DC=edu"
         attributes_for_emails = [
             "sAMAccountName",
