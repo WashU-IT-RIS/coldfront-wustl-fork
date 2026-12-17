@@ -23,10 +23,12 @@ EMAIL_ENABLED = import_from_settings("EMAIL_ENABLED", False)
 
 # Compare allocation users against AD group members and gather misalignments.
 # If dry_run is False, edit allocation to match AD group membership.
-def align_ad_groups(dry_run: bool = True):
+def align_ad_groups(dry_run: bool = True, target_allocation_id: int | None = None):
     storage_allocation_pks = Allocation.objects.active_storage().values_list(
         "pk", flat=True
     )
+    if target_allocation_id:
+        storage_allocation_pks = storage_allocation_pks.filter(pk=target_allocation_id)
 
     storage_allocation_pks = list(map(lambda x: str(x), storage_allocation_pks))
 
