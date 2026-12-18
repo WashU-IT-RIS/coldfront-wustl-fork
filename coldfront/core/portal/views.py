@@ -51,6 +51,8 @@ def home(request):
             context['ondemand_url'] = settings.ONDEMAND_URL
         except AttributeError:
             pass
+    else:
+        template_name = 'portal/nonauthorized_home.html'
 
     if 'coldfront.plugins.system_monitor' in settings.INSTALLED_APPS:
         from coldfront.plugins.system_monitor.utils import get_system_monitor_context
