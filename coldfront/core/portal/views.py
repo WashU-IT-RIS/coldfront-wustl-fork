@@ -21,6 +21,9 @@ from coldfront.core.research_output.models import ResearchOutput
 
 def home(request):
 
+    if not request.user.is_authenticated:
+        return redirect(settings.LOGIN_URL)  
+
     context = {}
 
     context['EXTRA_APPS'] = settings.INSTALLED_APPS
@@ -48,8 +51,6 @@ def home(request):
             context['ondemand_url'] = settings.ONDEMAND_URL
         except AttributeError:
             pass
-    else:  
-        return redirect('login')
 
     if 'coldfront.plugins.system_monitor' in settings.INSTALLED_APPS:
         from coldfront.plugins.system_monitor.utils import get_system_monitor_context
