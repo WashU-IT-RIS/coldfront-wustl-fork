@@ -4,7 +4,7 @@ from collections import Counter
 from django.conf import settings
 from django.contrib.humanize.templatetags.humanize import intcomma
 from django.db.models import Count, Q, Sum
-from django.shortcuts import render
+from django.shortcuts import render, redirect
 from django.views.decorators.cache import cache_page
 
 from coldfront.core.allocation.models import Allocation, AllocationUser
@@ -20,7 +20,13 @@ from coldfront.core.research_output.models import ResearchOutput
 
 def home(request):
 
+    if not request.user.is_authenticated:
+        return redirect(settings.LOGIN_URL)  
+
     context = {}
+
+    context['EXTRA_APPS'] = settings.INSTALLED_APPS
+
     if request.user.is_authenticated:
         template_name = 'portal/authorized_home.html'
         project_list = Project.objects.filter(
@@ -46,8 +52,6 @@ def home(request):
             pass
     else:
         template_name = 'portal/nonauthorized_home.html'
-
-    context['EXTRA_APPS'] = settings.INSTALLED_APPS
 
     if 'coldfront.plugins.system_monitor' in settings.INSTALLED_APPS:
         from coldfront.plugins.system_monitor.utils import get_system_monitor_context
