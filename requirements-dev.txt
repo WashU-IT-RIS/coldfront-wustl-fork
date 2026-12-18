@@ -1,4 +1,4 @@
 -r requirements.txt
 
-black
-setuptools
+black==24.10.0
+setuptools<82.0.0

@@ -1,9 +1,12 @@
+from typing import Optional
+
 from ldap3 import Server, Connection, ALL, NTLM, MODIFY_DELETE
 from ldap3.extend.microsoft.addMembersToGroups import (
     ad_add_members_to_groups,
 )
 
 import os
+import re
 from dotenv import load_dotenv
 
 load_dotenv(override=True)
@@ -24,15 +27,29 @@ class ActiveDirectoryAPI:
         if not self.conn.bind():
             raise self.conn.result
 
-    def get_user(self, wustlkey: str):
+    def get_user(
+        self,
+        wustlkey: str,
+        search_base: Optional[str] = None,
+        attributes: Optional[list[str]] = None,
+        memberof_dn: Optional[str] = None,
+    ):
         if not wustlkey:
             raise ValueError(("wustlkey must be defined"))
 
-        self.conn.search(
-            "dc=accounts,dc=ad,dc=wustl,dc=edu",
-            f"(&(objectClass=person)(sAMAccountName={wustlkey}))",
-            attributes=["sAMAccountName", "mail", "givenName", "sn"],
+        if search_base is None:
+            search_base = "dc=accounts,dc=ad,dc=wustl,dc=edu"
+
+        if attributes is None:
+            attributes = ["sAMAccountName", "mail", "givenName", "sn"]
+
+        memberof_clause = f"(memberOf={memberof_dn})" if memberof_dn else ""
+
+        search_filter = (
+            f"(&(objectClass=person)(sAMAccountName={wustlkey}){memberof_clause})"
         )
+
+        self.conn.search(search_base, search_filter, attributes=attributes)
 
         if not self.conn.response:
             raise ValueError("Invalid wustlkey")
@@ -40,12 +57,14 @@ class ActiveDirectoryAPI:
         return self.conn.response[0]
 
     def get_users(self, wustlkeys: list[str]):
+        search_base = "dc=accounts,dc=ad,dc=wustl,dc=edu"
+
         user_filter_base = lambda user: f"(sAMAccountName={user})"
 
         user_filters = f"(|{''.join(map(user_filter_base, wustlkeys))})"
 
         self.conn.search(
-            "dc=accounts,dc=ad,dc=wustl,dc=edu",
+            search_base,
             f"(&(objectClass=person){user_filters})",
             attributes=["sAMAccountName", "mail", "givenName", "sn"],
         )
@@ -56,8 +75,10 @@ class ActiveDirectoryAPI:
         return self.conn.response
 
     def get_member(self, account_name: str):
+        search_base = "dc=accounts,dc=ad,dc=wustl,dc=edu"
+
         self.conn.search(
-            "dc=accounts,dc=ad,dc=wustl,dc=edu",
+            search_base,
             f"(&(|(objectClass=group)(objectClass=person))(sAMAccountName={account_name}))",
             attributes=["sAMAccountName", "objectClass"],
         )
@@ -71,11 +92,13 @@ class ActiveDirectoryAPI:
         if not account_names:
             return []
 
+        search_base = "dc=accounts,dc=ad,dc=wustl,dc=edu"
+
         member_filter_base = lambda member: f"(sAMAccountName={member})"
         member_filters = f"(|{''.join(map(member_filter_base, account_names))})"
 
         self.conn.search(
-            "dc=accounts,dc=ad,dc=wustl,dc=edu",
+            search_base,
             f"(&(|(objectClass=group)(objectClass=person)){member_filters})",
             attributes=["sAMAccountName", "objectClass"],
         )
@@ -85,14 +108,23 @@ class ActiveDirectoryAPI:
 
         return self.conn.response
 
-    def get_user_by_email(self, email: str):
+    def get_user_by_email(
+        self,
+        email: str,
+        attributes: Optional[list[str]] = None,
+    ):
         if not email:
             raise ValueError(("email must be defined"))
 
+        if attributes is None:
+            attributes = ["sAMAccountName", "mail", "givenName", "sn"]
+
+        search_base = "dc=accounts,dc=ad,dc=wustl,dc=edu"
+
         self.conn.search(
-            "dc=accounts,dc=ad,dc=wustl,dc=edu",
+            search_base,
             f"(&(objectClass=person)(mail={email}))",
-            attributes=["sAMAccountName", "mail", "givenName", "sn"],
+            attributes=attributes,
         )
 
         if not self.conn.response:
@@ -112,7 +144,10 @@ class ActiveDirectoryAPI:
     def add_members_to_ad_group(self, member_dns: list[str], group_name: str):
         group_dn = self.get_group_dn(group_name)
 
-        ad_add_members_to_groups(self.conn, member_dns, group_dn)
+        if not ad_add_members_to_groups(self.conn, member_dns, group_dn):
+            raise RuntimeError(
+                f"Failed to add members to AD group {group_name}: {self.conn.result}"
+            )
 
     def add_user_to_ad_group(self, wustlkey: str, group_name: str):
         group_dn = self.get_group_dn(group_name)
@@ -146,6 +181,40 @@ class ActiveDirectoryAPI:
         group_dn = self.get_group_dn(group_name)
 
         self.conn.modify(group_dn, {"member": [(MODIFY_DELETE, [member_dn])]})
+
+    def is_faculty_member(self, wustlkey: str) -> bool:
+        faculty_group_dn = (
+            "CN=Faculty,OU=WU,OU=IdM Groups,DC=accounts,DC=ad,DC=wustl,DC=edu"
+        )
+        try:
+            user = self.get_user(wustlkey, memberof_dn=faculty_group_dn)
+            return bool(user)
+        except ValueError:
+            print(
+                f"User with wustlkey {wustlkey} is not a faculty member or does not exist."
+            )
+            return False
+
+    def get_user_with_email(self, wustlkey: str):
+        if not wustlkey or not re.fullmatch(r"[A-Za-z0-9._-]+", wustlkey):
+            raise ValueError(
+                "wustlkey must be provided and must contain only letters, digits, '.', '-', or '_'"
+            )
+
+        # TODO Consider making the search base configurable via environment variable 
+        # or add it to the get_user as a default. 
+        current_people_ou = "OU=Current,OU=People,DC=accounts,DC=ad,DC=wustl,DC=edu"
+        attributes_for_emails = [
+            "sAMAccountName",
+            "mail",
+            "userPrincipalName",
+        ]
+
+        return self.get_user(
+            wustlkey=wustlkey,
+            search_base=current_people_ou,
+            attributes=attributes_for_emails,
+        )
 
     @staticmethod
     def generate_group_dn(group_name: str) -> str:

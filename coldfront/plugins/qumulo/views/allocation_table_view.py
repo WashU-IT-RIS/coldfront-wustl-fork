@@ -1,7 +1,8 @@
 from typing import List
 
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.core.paginator import EmptyPage, Paginator
+from django.db.models import FloatField, Prefetch
+from django.db.models.functions import Cast
 from django.db.models.query import QuerySet
 from django.views.generic import ListView
 
@@ -10,9 +11,11 @@ from coldfront.plugins.qumulo.forms.AllocationTableSearchForm import (
 )
 
 from coldfront.core.allocation.models import (
+    ALLOCATION_RESOURCE_ORDERING,
     Allocation,
     AllocationAttribute,
     AllocationAttributeType,
+    AllocationAttributeUsage,
     AllocationLinkage,
 )
 from coldfront.core.resource.models import Resource, ResourceType
@@ -20,6 +23,15 @@ from coldfront.core.resource.models import Resource, ResourceType
 from django.db.models import OuterRef, Subquery
 
 from collections import defaultdict
+
+from pint import UnitRegistry
+
+ureg = UnitRegistry()
+
+
+def _bytes_to_tb(usage_bytes) -> float:
+    # storage_usage is None when the allocation has no usage record yet
+    return (max(0, usage_bytes or 0) * ureg.byte).to(ureg.tebibyte).magnitude
 
 
 class AllocationListItem:
@@ -88,6 +100,10 @@ class AllocationTableView(LoginRequiredMixin, ListView):
                 name="service_rate_category"
             )
 
+            storage_quota_type = AllocationAttributeType.objects.get(
+                name="storage_quota"
+            )
+
             # add sub-queries
             department_sub_q = AllocationAttribute.objects.filter(
                 allocation=OuterRef("pk"), allocation_attribute_type=department_type
@@ -109,12 +125,35 @@ class AllocationTableView(LoginRequiredMixin, ListView):
                 allocation=OuterRef("pk"), allocation_attribute_type=storage_name_type
             ).values("value")[:1]
 
+            storage_quota_sub_q = AllocationAttribute.objects.filter(
+                allocation=OuterRef("pk"), allocation_attribute_type=storage_quota_type
+            ).values("value")[:1]
+
+            storage_usage_sub_q = AllocationAttributeUsage.objects.filter(
+                allocation_attribute__allocation=OuterRef("pk"),
+                allocation_attribute__allocation_attribute_type=storage_quota_type,
+            ).values("value")[:1]
+
             allocations = allocations.annotate(
                 department_number=Subquery(department_sub_q),
                 itsd_ticket=Subquery(itsd_ticket_sub_q),
                 file_path=Subquery(file_path_sub_q),
                 service_rate_category=Subquery(service_rate_category_sub_q),
                 name=Subquery(storage_name_sub_q),
+                storage_quota=Subquery(storage_quota_sub_q),
+                storage_usage=Subquery(storage_usage_sub_q),
+            ).annotate(
+                # storage_quota is AllocationAttribute.value (a CharField), so cast
+                # it for numeric sorting; otherwise "100" sorts before "20".
+                storage_quota_numeric=Cast("storage_quota", FloatField()),
+            ).select_related(
+                "project__pi",
+                "status",
+            ).prefetch_related(
+                Prefetch(
+                    "resources",
+                    queryset=Resource.objects.order_by(*ALLOCATION_RESOURCE_ORDERING),
+                )
             )
 
             # add filters
@@ -160,49 +199,71 @@ class AllocationTableView(LoginRequiredMixin, ListView):
             # of pushing this into the query
             allocations = allocations.distinct().order_by(order_by)
 
+            annotated_children = Allocation.objects.annotate(
+                department_number=Subquery(department_sub_q),
+                itsd_ticket=Subquery(itsd_ticket_sub_q),
+                file_path=Subquery(file_path_sub_q),
+                service_rate_category=Subquery(service_rate_category_sub_q),
+                storage_quota=Subquery(storage_quota_sub_q),
+            ).annotate(
+                storage_quota_numeric=Cast("storage_quota", FloatField()),
+            ).order_by(order_by)
+
             allocation_linkages = AllocationLinkage.objects.filter(
                 parent__in=allocations
+            ).prefetch_related(
+                Prefetch(
+                    "children",
+                    queryset=annotated_children,
+                    to_attr="annotated_children",
+                )
             )
 
             parent_to_children_map = defaultdict(list)
 
             all_allocations = dict()
+            allocation_metadata = {}
 
             for allocation in allocations:
                 all_allocations[str(allocation.pk)] = allocation
+                project = allocation.project
+                pi = project.pi
+                allocation_metadata[allocation.pk] = {
+                    "id": allocation.pk,
+                    "pi_last_name": pi.last_name,
+                    "pi_first_name": pi.first_name,
+                    "pi_user_name": pi.username,
+                    "project_id": project.pk,
+                    "project_name": project.title,
+                    "resource_name": ", ".join(
+                        resource.name for resource in allocation.resources.all()
+                    ),
+                    "allocation_status": allocation.status.name,
+                    "department_number": allocation.department_number,
+                    "itsd_ticket": allocation.itsd_ticket,
+                    "file_path": allocation.file_path,
+                    "service_rate_category": allocation.service_rate_category,
+                    "storage_quota": (
+                        f"{_bytes_to_tb(allocation.storage_usage):.2f} / "
+                        f"{allocation.storage_quota} TB"
+                    ),
+                }
 
             all_children = set()
 
             for linkage in allocation_linkages:
-                linkage_children = linkage.children.all().annotate(
-                    department_number=Subquery(department_sub_q),
-                    itsd_ticket=Subquery(itsd_ticket_sub_q),
-                    file_path=Subquery(file_path_sub_q),
-                    service_rate_category=Subquery(service_rate_category_sub_q),
-                )
-                linkage_children = linkage_children.order_by(order_by)
-                children = [str(child.id) for child in linkage_children]
+                children = [str(child.id) for child in linkage.annotated_children]
                 all_children.update(children)
                 parent_to_children_map[linkage.parent.id] = children
 
             for allocation in allocations:
+                allocation_info = allocation_metadata.get(allocation.pk, {})
+
                 if not data.get("no_grouping", False):
                     if str(allocation.pk) not in all_children:
-                        # append a new item, plus any children
                         view_list.append(
                             AllocationListItem(
-                                id=allocation.pk,
-                                pi_last_name=allocation.project.pi.last_name,
-                                pi_first_name=allocation.project.pi.first_name,
-                                pi_user_name=allocation.project.pi.username,
-                                project_id=allocation.project.pk,
-                                project_name=allocation.project.title,
-                                resource_name=allocation.get_resources_as_string,
-                                allocation_status=allocation.status.name,
-                                department_number=allocation.department_number,
-                                itsd_ticket=allocation.itsd_ticket,
-                                file_path=allocation.file_path,
-                                service_rate_category=allocation.service_rate_category,
+                                **allocation_info,
                                 child_allocation_ids=parent_to_children_map[
                                     allocation.id
                                 ],
@@ -210,23 +271,14 @@ class AllocationTableView(LoginRequiredMixin, ListView):
                             )
                         )
                         for child_id in parent_to_children_map[allocation.id]:
-                            child_allocation = all_allocations.get(child_id, None)
-                            # if child doesn't match filter, then we won't have retrieved it
+                            child_allocation = all_allocations.get(str(child_id), None)
                             if child_allocation:
+                                child_info = allocation_metadata.get(
+                                    child_allocation.pk, {}
+                                )
                                 view_list.append(
                                     AllocationListItem(
-                                        id=child_allocation.pk,
-                                        pi_last_name=child_allocation.project.pi.last_name,
-                                        pi_first_name=child_allocation.project.pi.first_name,
-                                        pi_user_name=child_allocation.project.pi.username,
-                                        project_id=child_allocation.project.pk,
-                                        project_name=child_allocation.project.title,
-                                        resource_name=child_allocation.get_resources_as_string,
-                                        allocation_status=child_allocation.status.name,
-                                        department_number=child_allocation.department_number,
-                                        itsd_ticket=child_allocation.itsd_ticket,
-                                        file_path=child_allocation.file_path,
-                                        service_rate_category=child_allocation.service_rate_category,
+                                        **child_info,
                                         child_allocation_ids=[],
                                         is_child=True,
                                     )
@@ -234,18 +286,7 @@ class AllocationTableView(LoginRequiredMixin, ListView):
                 else:
                     view_list.append(
                         AllocationListItem(
-                            id=allocation.pk,
-                            pi_last_name=allocation.project.pi.last_name,
-                            pi_first_name=allocation.project.pi.first_name,
-                            pi_user_name=allocation.project.pi.username,
-                            project_id=allocation.project.pk,
-                            project_name=allocation.project.title,
-                            resource_name=allocation.get_resources_as_string,
-                            allocation_status=allocation.status.name,
-                            department_number=allocation.department_number,
-                            itsd_ticket=allocation.itsd_ticket,
-                            file_path=allocation.file_path,
-                            service_rate_category=allocation.service_rate_category,
+                            **allocation_info,
                             child_allocation_ids=parent_to_children_map[allocation.id],
                             is_child=(str(allocation.pk) in all_children),
                         )
@@ -253,23 +294,14 @@ class AllocationTableView(LoginRequiredMixin, ListView):
 
         return view_list
 
-    def _handle_pagination(
-        self, allocation_list: List[AllocationListItem], page_num, page_size
-    ):
-        paginator = Paginator(allocation_list, page_size)
-
-        try:
-            next_page = paginator.page(page_num)
-        except EmptyPage:
-            next_page = paginator.page(paginator.num_pages)
-
-        return next_page
-
     def get_context_data(self, **kwargs):
+        self.kwargs = kwargs
+        if not hasattr(self, "object_list"):
+            self.object_list = self.get_queryset()
+        # ListView's built-in pagination puts only the current page in
+        # context["object_list"]; self.object_list is the full, unpaginated list.
         context = super().get_context_data(**kwargs)
-        # context["allocation_list"] = self.get_queryset()
-        allocations_count = len(self.get_queryset())
-        context["allocations_count"] = allocations_count
+        context["allocations_count"] = len(self.object_list)
 
         allocation_search_form = AllocationTableSearchForm(self.request.GET)
 
@@ -304,15 +336,5 @@ class AllocationTableView(LoginRequiredMixin, ListView):
             context["expand_accordion"] = "show"
         context["filter_parameters"] = filter_parameters
         context["filter_parameters_with_order_by"] = filter_parameters_with_order_by
-
-        allocation_list = context.get("allocation_list")
-
-        page_num = self.request.GET.get("page")
-        if page_num is None or type(page_num) is not int:
-            page_num = 1
-
-        allocation_list = self._handle_pagination(
-            allocation_list, page_num, self.paginate_by
-        )
 
         return context

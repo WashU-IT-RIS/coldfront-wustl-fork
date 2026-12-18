@@ -37,7 +37,10 @@ class AclAllocations:
 
     @staticmethod
     def add_user_to_access_allocation(
-        username: str, allocation: Allocation, is_group: bool = False
+        username: str,
+        allocation: Allocation,
+        is_group: bool = False,
+        history_user_id: int = None,
     ):
         # NOTE - just need to provide the proper username
         # post_save handler will retrieve email, given/surname, etc.
@@ -47,11 +50,16 @@ class AclAllocations:
         user_profile.is_group = is_group
         user_profile.save()
 
-        AllocationUser.objects.create(
+        allocation_user = AllocationUser(
             allocation=allocation,
             user=user_tuple[0],
             status=AllocationUserStatusChoice.objects.get(name="Active"),
         )
+        if history_user_id is not None:
+            history_user = User.objects.filter(pk=history_user_id).first()
+            if history_user is not None:
+                allocation_user._history_user = history_user
+        allocation_user.save()
 
     @staticmethod
     def get_access_allocation(storage_allocation: Allocation, resource_name: str):
@@ -92,13 +100,11 @@ class AclAllocations:
         return list(access_allocations)
 
     @staticmethod
-    def is_base_allocation(path: str, strorage_info: str) -> bool:
+    def is_base_allocation(path: str, storage_info: str) -> bool:
         connection_info = json.loads(os.environ.get("QUMULO_INFO"))
-        storage_path = connection_info[strorage_info].get("path", "").rstrip(" /")
+        storage_path = connection_info[storage_info].get("path", "").rstrip(" /")
 
-        purePath = PurePath(path)
-
-        return purePath.match(f"{storage_path}/*/")
+        return PurePath(path).match(f"{storage_path}/*/")
 
     @staticmethod
     def remove_acl_access(allocation: Allocation):

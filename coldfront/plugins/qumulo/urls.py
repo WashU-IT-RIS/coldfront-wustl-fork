@@ -1,5 +1,6 @@
 from django.urls import path
 
+from coldfront.plugins.qumulo.api import allocation_users, user_allocations
 from coldfront.plugins.qumulo.views import (
     allocation_view,
     update_allocation_view,
@@ -10,6 +11,8 @@ from coldfront.plugins.qumulo.views import (
 )
 from coldfront.plugins.qumulo.api.allocations import Allocations
 from coldfront.plugins.qumulo.api.active_directory_members import ActiveDirectoryMembers
+from coldfront.plugins.qumulo.api.usage.usages import Usages
+from coldfront.plugins.qumulo.api.usage.usage_allocations import UsageAllocations
 
 
 app_name = "qumulo"
@@ -45,5 +48,17 @@ urlpatterns = [
         "api/active-directory-members",
         ActiveDirectoryMembers.as_view(),
         name="getActiveDirectoryMembers",
+    ),
+    path("api/usages", Usages.as_view(), name="usage"),
+    path("api/usage/allocations", UsageAllocations.as_view(), name="usageAllocations"),
+    path(
+        "allocation/<int:allocation_id>/access-users/",
+        allocation_users.AllocationUsersApi.as_view(),
+        name="allocation-users-api",
+    ),
+    path(
+        "allocation/users/<str:username>/",
+        user_allocations.UserAllocationsApi.as_view(),
+        name="user-allocations-api",
     ),
 ]
