@@ -253,12 +253,12 @@ class MonthlyStorageBilling(AllocationUsage):
     def _get_document_date(cls, delivery_date):
         # *delivery_date (str): beginning date of the service (ex. 2024-05-01)
         def last_day_month():
-            return calendar \
-                    .monthrange(delivery_date.year, delivery_date.month)[-1]
-        return(
-            f'{delivery_date.month:02d}/'
-            f'{last_day_month():02d}/'
-            f'{delivery_date.year:04d}'
+            return calendar.monthrange(delivery_date.year, delivery_date.month)[-1]
+
+        return (
+            f"{delivery_date.month:02d}/"
+            f"{last_day_month():02d}/"
+            f"{delivery_date.year:04d}"
         )
 
     @classmethod
@@ -351,7 +351,11 @@ class MonthlyStorageBilling(AllocationUsage):
                     storage_cluster=obj.storage_cluster,
                     tier=obj.tier,
                     service_rate_category=obj.service_rate_category,
-                    billable_usage_tb=obj.billable_usage_tb,
+                    billable_usage_tb=(
+                        f"(Total Usage: {obj.usage_tb} - WashU Subsidy: 5)"
+                        if obj.subsidized
+                        else f"Total Usage: {obj.usage_tb}"
+                    ),
                     unit_rate=obj.unit_rate,
                     billing_unit=obj.billing_unit,
                     billing_amount=round(float(obj.billing_amount), 2),
