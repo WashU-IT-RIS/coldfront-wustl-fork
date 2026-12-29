@@ -48,11 +48,13 @@ class ColdfrontParser(HTMLParser):
     def handle_data(self, data):
         pass
 
+default_uri = 'qumulo/api/allocations'
 ap = ArgumentParser(description='Authenticated Coldfront API Client')
 ap.add_argument(
     '--uri',
-    default='qumulo/api/allocations',
+    default=default_uri,
     dest='uri',
+    help=f'The base URI for the API endpoint (default: {default_uri})',
     required=False
 )
 args = ap.parse_args()
