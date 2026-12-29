@@ -1,0 +1,42 @@
+{% extends "common/base.html" %}
+{% load common_tags %}
+{% load crispy_forms_tags %}
+{% load static %}
+
+
+{% block title %}
+Completed Tasks View
+{% endblock %}
+
+{% block content %}
+<h2>Completed Tasks</h2>
+<hr />
+<div>
+{% if found_tasks %}
+  <table class="table table-sm">
+    <!-- <div class="alert alert-secondary"> -->
+    <tr class="text-nowrap">
+        <th>Task Type</th>
+        <th>Success</th>
+        <th>Start Time</th>
+        <th>Complete Time</th>
+        <th>Parameters</th>
+    </tr>
+        {% for task in found_tasks %}
+            <tr class="text-nowrap">
+                <td>{{ task.type }}</td>
+                <td>{{ task.success }}</td>
+                <td>{{ task.start_time }}</td>
+                <td>{{ task.end_time }}</td>
+                <td>{{ task.parameters | safe }}</td>
+            </tr>
+        {% endfor %}
+    <!-- </div> -->
+  </table>
+{% else %}
+  <div class="alert alert-secondary">
+      No completed tasks to display (see {{ found_tasks }}, {{ request_user }})!
+  </div>
+{% endif %}
+</div>
+{% endblock content %}

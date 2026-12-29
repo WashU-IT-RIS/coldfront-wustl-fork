@@ -410,6 +410,28 @@ class ResetAcl:
                 self.allocation.resources.first().name
             )
 
+    # bmulligan 20261223: this function was introduced to "maintain" the
+    # qumulo API client's authenticated session in a valid state.  basically
+    # if we get a "RequestError," when trying to run our function, we try to
+    # log the client back in 3 times before failing
+    def _qumulo_api_session_maintenance(self, func, **kwargs):
+        return_value = last_exception = None
+        operation_ok = False
+        tries = 0
+        while not operation_ok:
+            try:
+                return_value = func(**kwargs)
+            except qumulo.lib.request.RequestError:
+                self._setup_qumulo_api()
+            except Exception as e:
+                last_exception = e
+                tries += 1
+            else:
+                operation_ok = True
+            if tries > 2:
+                raise last_exception
+        return return_value
+
     def _set_directory_content_acls(self, contents):
         self._setup_qumulo_api()
         for item in contents:
@@ -436,7 +458,11 @@ class ResetAcl:
                 if not self.is_allocation_root:
                     acl["aces"].extend(self.parent_directory_aces)
 
-            self.qumulo_api.rc.fs.set_acl_v2(path=item_path, acl=acl)
+            self._qumulo_api_session_maintenance(
+                self.qumulo_api.rc.fs.set_acl_v2,
+                path=item_path,
+                acl=acl
+            )
 
             if item_type == "FS_FILE_TYPE_DIRECTORY":
                 self._set_directory_content_acls(
@@ -454,7 +480,10 @@ class ResetAcl:
 
         self._setup_qumulo_api()
         enumerated_directory = list(
-            self.qumulo_api.rc.fs.enumerate_entire_directory(path=path)
+            self._qumulo_api_session_maintenance(
+                self.qumulo_api.rc.fs.enumerate_entire_directory,
+                path=path
+            )
         )
         for entry in enumerated_directory:
             entry.update(
@@ -480,10 +509,18 @@ class ResetAcl:
         if self.is_allocation_root:
             initial_walk_path = f"{fs_path}/Active"
             for path in [fs_path, initial_walk_path]:
-                self.qumulo_api.rc.fs.set_acl_v2(path=path, acl=acl)
+                self._qumulo_api_session_maintenance(
+                    self.qumulo_api.rc.fs.set_acl_v2,
+                    path=path,
+                    acl=acl
+                )
         else:
             initial_walk_path = fs_path
-            self.qumulo_api.rc.fs.set_acl_v2(path=fs_path, acl=acl)
+            self._qumulo_api_session_maintenance(
+                self.qumulo_api.rc.fs.set_acl_v2,
+                path=fs_path,
+                acl=acl
+            )
 
         # 2.) Run logic to set default ACLs on allocation directories
         AclAllocations.reset_allocation_acls(self.allocation, self.qumulo_api)
